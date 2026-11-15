@@ -1,0 +1,19 @@
+---
+description: Project-wide engineering and security rules for the company management platform
+alwaysApply: true
+---
+
+Follow the repository root `AGENTS.md` and the specifications in `docs/`.
+
+- Inspect existing code and versions before editing.
+- Use Next.js App Router, TypeScript, Payload CMS 3.x, and PostgreSQL through the compatible Payload adapter.
+- Do not introduce MongoDB as a second primary database.
+- Keep business logic and authorization server-side.
+- Implement dynamic database-backed roles, permissions, multiple roles per user, and own/team/all scopes as defined in `docs/RBAC_SPEC.md`.
+- Deny by default. Never rely on frontend hiding for security.
+- Validate reads, creates, updates, deletes, custom endpoints, reports, and exports against record scope.
+- Never trust browser-supplied owner, team, role, permission, or scope IDs.
+- Do not allow self-escalation of roles or permissions.
+- Use migrations, tests, and generated Payload types after schema changes.
+- Make small, reviewable changes; do not rewrite unrelated functionality.
+- Do not add line-by-line comments.
