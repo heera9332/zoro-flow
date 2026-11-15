@@ -1,51 +1,113 @@
 import type { CollectionConfig } from 'payload'
+import { accessFor, hasPermission } from '../access/rbac'
 
 export const Users: CollectionConfig = {
   slug: 'users',
-
   auth: true,
-
   admin: {
-    useAsTitle: 'displayName',
-    defaultColumns: ['email', 'roles', 'createdAt'],
+    useAsTitle: 'email',
+    defaultColumns: ['email', 'displayName', 'status', 'roles', 'createdAt'],
   },
-
   access: {
-    read: ({ req: { user } }) => {
-      if (!user) return false
-      if (user.roles?.includes('admin')) return true
-      return { id: { equals: user.id } }
+    read: accessFor('employees.view', undefined, true),
+    create: async ({ req }) => {
+      // Allow bootstrap if no users exist
+      const count = await req.payload.count({
+        collection: 'users',
+        overrideAccess: true,
+      })
+      if (count.totalDocs === 0) return true
+      return hasPermission(req, 'employees.create')
     },
-    update: ({ req: { user } }) => {
-      if (!user) return false
-      if (user.roles?.includes('admin')) return true
-      return { id: { equals: user.id } }
+    update: async ({ req, id }) => {
+      if (!req.user?.id) return false
+      // Allow updating own profile
+      if (id && String(id) === String(req.user.id)) return true
+      return hasPermission(req, 'employees.update')
     },
-    delete: ({ req: { user } }) => user?.roles?.includes('admin') || false,
+    delete: accessFor('employees.delete'),
   },
+  hooks: {
+    beforeChange: [
+      async ({ data, req, operation, originalDoc }) => {
+        // Prevent privilege escalation: self-modification of roles, teams, status
+        if (operation === 'update' && req.user && originalDoc) {
+          const isSelf = String(req.user.id) === String(originalDoc.id)
+          const canManageRoles = await hasPermission(req, 'roles.manage_permissions')
 
+          if (isSelf && !canManageRoles) {
+            // Revert any unauthorized self-assignment
+            if ('roles' in data) {
+              data.roles = originalDoc.roles
+            }
+            if ('teams' in data) {
+              data.teams = originalDoc.teams
+            }
+            if ('status' in data) {
+              data.status = originalDoc.status
+            }
+          }
+        }
+        return data
+      },
+    ],
+  },
   fields: [
-    /* ---------------------------
-     * Roles (WooCommerce: role)
-     * --------------------------- */
+    {
+      name: 'displayName',
+      label: 'Display Name',
+      type: 'text',
+    },
     {
       name: 'roles',
-      type: 'select',
+      type: 'relationship',
+      relationTo: 'roles',
       hasMany: true,
       required: true,
-      defaultValue: ['customer'],
-      options: [
-        { label: 'Admin', value: 'admin' },
-        { label: 'Customer', value: 'customer' },
-        { label: 'Vendor', value: 'vendor' },
-        { label: 'Manager', value: 'manager' },
-      ],
-      saveToJWT: true,
+      admin: {
+        position: 'sidebar',
+      },
+      access: {
+        update: async ({ req }) => hasPermission(req, 'roles.manage_permissions'),
+      },
     },
-    { name: 'displayName', label: 'Display Name', type: 'text' },
-    /* ---------------------------
-     * Profile
-     * --------------------------- */
+    {
+      name: 'teams',
+      type: 'relationship',
+      relationTo: 'teams',
+      hasMany: true,
+      admin: {
+        position: 'sidebar',
+      },
+      access: {
+        update: async ({ req }) => hasPermission(req, 'roles.manage_permissions'),
+      },
+    },
+    {
+      name: 'status',
+      type: 'select',
+      defaultValue: 'active',
+      options: [
+        { label: 'Active', value: 'active' },
+        { label: 'Inactive', value: 'inactive' },
+        { label: 'Suspended', value: 'suspended' },
+      ],
+      required: true,
+      admin: {
+        position: 'sidebar',
+      },
+      access: {
+        update: async ({ req }) => hasPermission(req, 'roles.manage_permissions'),
+      },
+    },
+    {
+      name: 'manager',
+      type: 'relationship',
+      relationTo: 'users',
+      admin: {
+        position: 'sidebar',
+      },
+    },
     {
       type: 'group',
       name: 'profile',
@@ -60,76 +122,9 @@ export const Users: CollectionConfig = {
         {
           name: 'phone',
           type: 'text',
-          index: true,
         },
       ],
     },
-
-    /* ---------------------------
-     * Billing Address (Woo)
-     * --------------------------- */
-    {
-      type: 'group',
-      name: 'billing',
-      fields: [
-        { name: 'firstName', type: 'text' },
-        { name: 'lastName', type: 'text' },
-        { name: 'company', type: 'text' },
-        { name: 'address1', type: 'text' },
-        { name: 'address2', type: 'text' },
-        { name: 'city', type: 'text' },
-        { name: 'state', type: 'text' },
-        { name: 'postcode', type: 'text' },
-        { name: 'country', type: 'text' },
-        { name: 'email', type: 'email' },
-        { name: 'phone', type: 'text' },
-      ],
-    },
-
-    /* ---------------------------
-     * Shipping Address (Woo)
-     * --------------------------- */
-    {
-      type: 'group',
-      name: 'shipping',
-      fields: [
-        { name: 'firstName', type: 'text' },
-        { name: 'lastName', type: 'text' },
-        { name: 'company', type: 'text' },
-        { name: 'address1', type: 'text' },
-        { name: 'address2', type: 'text' },
-        { name: 'city', type: 'text' },
-        { name: 'state', type: 'text' },
-        { name: 'postcode', type: 'text' },
-        { name: 'country', type: 'text' },
-      ],
-    },
-
-    /* ---------------------------
-     * Account Status
-     * --------------------------- */
-    {
-      name: 'status',
-      type: 'select',
-      defaultValue: 'active',
-      options: [
-        { label: 'Active', value: 'active' },
-        { label: 'Blocked', value: 'blocked' },
-        { label: 'Pending', value: 'pending' },
-      ],
-    },
-
-    /* ---------------------------
-     * Metadata (Woo meta_data)
-     * --------------------------- */
-    {
-      name: 'meta',
-      type: 'json',
-      admin: {
-        description: 'Custom user metadata (non-indexed)',
-      },
-    },
   ],
-
   timestamps: true,
 }

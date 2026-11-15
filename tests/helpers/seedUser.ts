@@ -1,5 +1,6 @@
 import { getPayload } from 'payload'
 import config from '../../src/payload.config.js'
+import { seedPermissions } from '../../src/seed/seedPermissions.js'
 
 export const testUser = {
   email: 'dev@payloadcms.com',
@@ -12,6 +13,23 @@ export const testUser = {
 export async function seedTestUser(): Promise<void> {
   const payload = await getPayload({ config })
 
+  // Seed permissions and roles first
+  await seedPermissions(payload)
+
+  const superAdminRole = (
+    await payload.find({
+      collection: 'roles',
+      where: {
+        slug: {
+          equals: 'super-admin',
+        },
+      },
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+    })
+  ).docs[0]
+
   // Delete existing test user if any
   await payload.delete({
     collection: 'users',
@@ -22,10 +40,14 @@ export async function seedTestUser(): Promise<void> {
     },
   })
 
-  // Create fresh test user
+  // Create fresh test user with super-admin role
   await payload.create({
     collection: 'users',
-    data: testUser,
+    data: {
+      ...testUser,
+      roles: superAdminRole ? [superAdminRole.id as any] : [],
+      status: 'active',
+    },
   })
 }
 

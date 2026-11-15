@@ -1,0 +1,78 @@
+import 'dotenv/config'
+import { getPayload, type Payload } from 'payload'
+import config from '../payload.config'
+import { seedPermissions } from './seedPermissions'
+import { seedTeams } from './seedTeams'
+import { seedUsers } from './seedUsers'
+
+export async function seedAll(payload: Payload): Promise<{
+  roles: Record<string, string | number>
+  teams: Record<string, string | number>
+  users: Record<string, string | number>
+}> {
+  payload.logger.info('Starting database seeding...')
+
+  // 1. Seed Permissions, Roles, and Role-Permissions
+  payload.logger.info('Seeding permissions, roles, and assignments...')
+  const roleDocs = await seedPermissions(payload)
+  payload.logger.info(`✓ Seeded ${Object.keys(roleDocs).length} roles and all associated permissions.`)
+
+  // 2. Seed Teams
+  payload.logger.info('Seeding teams...')
+  const teamDocs = await seedTeams(payload)
+  payload.logger.info(`✓ Seeded ${Object.keys(teamDocs).length} teams.`)
+
+  // 3. Seed Users and assign Team Managers
+  payload.logger.info('Seeding initial users and team managers...')
+  const userDocs = await seedUsers(payload, roleDocs, teamDocs)
+  payload.logger.info(`✓ Seeded ${Object.keys(userDocs).length} initial users.`)
+
+  // 4. Record Audit Log
+  const adminId = userDocs['admin@zoroflow.com']
+  await payload.create({
+    collection: 'audit-logs',
+    data: {
+      user: adminId ? (adminId as any) : undefined,
+      action: 'system.seed',
+      module: 'system',
+      resourceId: 'initial-seed',
+      details: {
+        roles: Object.keys(roleDocs),
+        teams: Object.keys(teamDocs),
+        users: Object.keys(userDocs),
+        timestamp: new Date().toISOString(),
+      },
+      timestamp: new Date().toISOString(),
+    },
+    overrideAccess: true,
+  })
+  payload.logger.info('✓ Recorded system seed event in audit logs.')
+
+  payload.logger.info('Seeding completed successfully!')
+
+  return {
+    roles: roleDocs,
+    teams: teamDocs,
+    users: userDocs,
+  }
+}
+
+// Allow CLI execution directly
+async function runStandalone() {
+  try {
+    const payload = await getPayload({ config: await config })
+    await seedAll(payload)
+    process.exit(0)
+  } catch (error) {
+    console.error('Error during database seed:', error)
+    process.exit(1)
+  }
+}
+
+const isDirectRun =
+  process.argv[1] &&
+  (process.argv[1].endsWith('seed/index.ts') || process.argv[1].endsWith('seed/index.js'))
+
+if (isDirectRun) {
+  void runStandalone()
+}
