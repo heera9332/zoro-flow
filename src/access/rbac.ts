@@ -83,14 +83,20 @@ export async function resolvePermission(
   let effectiveScope: DataScope | null = null
 
   for (const assignment of assignments.docs) {
-    const permission = assignment.permission as { slug?: string } | undefined
-    if (permission?.slug !== permissionSlug) continue
-
     const scope = assignment.scope as DataScope
     if (!scopeRank[scope]) continue
 
-    if (!effectiveScope || scopeRank[scope] > scopeRank[effectiveScope]) {
-      effectiveScope = scope
+    // Support both multi-permission relationship (permissions: hasMany) and single (permission)
+    const rawPerms = (assignment as any).permissions ?? (assignment as any).permission
+    const permList: unknown[] = Array.isArray(rawPerms) ? rawPerms : rawPerms ? [rawPerms] : []
+
+    for (const p of permList) {
+      const permObj = typeof p === 'object' && p !== null ? (p as { slug?: string }) : undefined
+      if (permObj?.slug === permissionSlug) {
+        if (!effectiveScope || scopeRank[scope] > scopeRank[effectiveScope]) {
+          effectiveScope = scope
+        }
+      }
     }
   }
 

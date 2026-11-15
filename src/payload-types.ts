@@ -79,7 +79,11 @@ export interface Config {
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    roles: {
+      rolePermissions: 'role-permissions';
+    };
+  };
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     roles: RolesSelect<false> | RolesSelect<true>;
@@ -175,6 +179,42 @@ export interface Role {
   description?: string | null;
   isSystem?: boolean | null;
   status: 'active' | 'inactive';
+  rolePermissions?: {
+    docs?: (number | RolePermission)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "role-permissions".
+ */
+export interface RolePermission {
+  id: number;
+  role: number | Role;
+  scope: 'own' | 'team' | 'all';
+  permissions: (number | Permission)[];
+  /**
+   * Optional note describing this permission grouping (e.g. "Project Manager Team Scoped Permissions")
+   */
+  description?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "permissions".
+ */
+export interface Permission {
+  id: number;
+  name: string;
+  slug: string;
+  module: string;
+  action: string;
+  description?: string | null;
+  isSystem?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -210,33 +250,6 @@ export interface Media {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "permissions".
- */
-export interface Permission {
-  id: number;
-  name: string;
-  slug: string;
-  module: string;
-  action: string;
-  description?: string | null;
-  isSystem?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "role-permissions".
- */
-export interface RolePermission {
-  id: number;
-  role: number | Role;
-  permission: number | Permission;
-  scope: 'own' | 'team' | 'all';
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -402,6 +415,7 @@ export interface RolesSelect<T extends boolean = true> {
   description?: T;
   isSystem?: T;
   status?: T;
+  rolePermissions?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -425,8 +439,9 @@ export interface PermissionsSelect<T extends boolean = true> {
  */
 export interface RolePermissionsSelect<T extends boolean = true> {
   role?: T;
-  permission?: T;
   scope?: T;
+  permissions?: T;
+  description?: T;
   updatedAt?: T;
   createdAt?: T;
 }

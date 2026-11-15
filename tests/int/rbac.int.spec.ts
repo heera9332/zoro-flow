@@ -67,7 +67,7 @@ describe('Dynamic RBAC Engine', () => {
           collection: 'role-permissions',
           data: {
             role: inactiveRole.id as any,
-            permission: perm.docs[0].id as any,
+            permissions: [perm.docs[0].id as any],
             scope: 'all',
           },
           overrideAccess: true,

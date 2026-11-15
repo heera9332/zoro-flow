@@ -32,7 +32,7 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
     }
   }
 
-  // Helper to upsert role and its permissions
+  // Helper to upsert role and its grouped permissions per scope
   const ensureRoleWithPermissions = async (
     roleData: {
       name: string
@@ -65,16 +65,31 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       })
     }
 
+    // Group permissions by scope ('own', 'team', 'all')
+    const groupedByScope: Record<'own' | 'team' | 'all', Array<string | number>> = {
+      own: [],
+      team: [],
+      all: [],
+    }
+
     for (const { slug, scope } of permissions) {
       const permId = permissionDocs[slug]
-      if (!permId) continue
+      if (permId) {
+        groupedByScope[scope].push(permId)
+      }
+    }
 
+    for (const scope of ['all', 'team', 'own'] as const) {
+      const permIds = groupedByScope[scope]
+      if (!permIds.length) continue
+
+      // Look for existing role-permission grouping for this role and scope
       const existingAssignment = await payload.find({
         collection: 'role-permissions',
         where: {
           and: [
             { role: { equals: roleDoc.id } },
-            { permission: { equals: permId } },
+            { scope: { equals: scope } },
           ],
         },
         depth: 0,
@@ -82,13 +97,31 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
         overrideAccess: true,
       })
 
-      if (existingAssignment.docs.length === 0) {
+      if (existingAssignment.docs.length > 0) {
+        // Merge with existing permissions if needed
+        const currentPerms: Array<string | number> = (
+          (existingAssignment.docs[0] as any).permissions || []
+        ).map((p: any) => (typeof p === 'object' ? p.id : p))
+
+        const combined = Array.from(new Set([...currentPerms, ...permIds]))
+
+        await payload.update({
+          collection: 'role-permissions',
+          id: existingAssignment.docs[0].id,
+          data: {
+            permissions: combined as any,
+            description: `${roleData.name} - ${scope.toUpperCase()} Scoped Permissions`,
+          },
+          overrideAccess: true,
+        })
+      } else {
         await payload.create({
           collection: 'role-permissions',
           data: {
             role: roleDoc.id as any,
-            permission: permId as any,
             scope,
+            permissions: permIds as any,
+            description: `${roleData.name} - ${scope.toUpperCase()} Scoped Permissions`,
           },
           overrideAccess: true,
         })
@@ -100,7 +133,7 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
 
   const roleDocs: Record<string, string | number> = {}
 
-  // 2. Super Admin role
+  // 2. Super Admin role - all permissions in one single record!
   const allPermsList = Object.keys(permissionDocs).map((slug) => ({
     slug,
     scope: 'all' as const,

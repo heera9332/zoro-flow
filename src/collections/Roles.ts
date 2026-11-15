@@ -77,6 +77,15 @@ export const Roles: CollectionConfig = {
       required: true,
       index: true,
     },
+    {
+      name: 'rolePermissions',
+      type: 'join',
+      collection: 'role-permissions',
+      on: 'role',
+      admin: {
+        defaultColumns: ['scope', 'permissions', 'description'],
+      },
+    },
   ],
   timestamps: true,
 }
