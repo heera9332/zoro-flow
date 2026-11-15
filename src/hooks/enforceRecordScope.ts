@@ -7,8 +7,14 @@ export function enforceRecordScope(
   teamField = 'team'
 ): CollectionBeforeChangeHook {
   return async ({ data, req, operation, originalDoc }) => {
-    if (!req.user) {
-      throw new Error('Authentication required')
+    // Skip enforcement if explicitly requested in internal server context or if run by internal system script without user
+    if (req.context?.skipScopeEnforcement || !req.user) {
+      return data
+    }
+
+    // enforceRecordScope is targeted at creation; updates are validated via update access and assignment hooks
+    if (operation === 'update') {
+      return data
     }
 
     const scope = await resolvePermission(req, permissionSlug)

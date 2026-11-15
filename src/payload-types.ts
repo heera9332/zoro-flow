@@ -72,6 +72,7 @@ export interface Config {
     permissions: Permission;
     'role-permissions': RolePermission;
     teams: Team;
+    projects: Project;
     'audit-logs': AuditLog;
     media: Media;
     'payload-kv': PayloadKv;
@@ -90,6 +91,7 @@ export interface Config {
     permissions: PermissionsSelect<false> | PermissionsSelect<true>;
     'role-permissions': RolePermissionsSelect<false> | RolePermissionsSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
+    projects: ProjectsSelect<false> | ProjectsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -253,6 +255,38 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "projects".
+ */
+export interface Project {
+  id: number;
+  title: string;
+  slug: string;
+  description?: string | null;
+  owner: number | User;
+  team?: (number | null) | Team;
+  members?: (number | User)[] | null;
+  status: 'planning' | 'in-progress' | 'on-hold' | 'review' | 'completed' | 'archived';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  startDate?: string | null;
+  targetEndDate?: string | null;
+  actualEndDate?: string | null;
+  /**
+   * Estimated project budget
+   */
+  budget?: number | null;
+  /**
+   * Completion percentage (0-100%)
+   */
+  progress?: number | null;
+  /**
+   * Project categorization tags
+   */
+  tags?: string[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-logs".
  */
 export interface AuditLog {
@@ -318,6 +352,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'teams';
         value: number | Team;
+      } | null)
+    | ({
+        relationTo: 'projects';
+        value: number | Project;
       } | null)
     | ({
         relationTo: 'audit-logs';
@@ -455,6 +493,28 @@ export interface TeamsSelect<T extends boolean = true> {
   description?: T;
   manager?: T;
   status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "projects_select".
+ */
+export interface ProjectsSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  description?: T;
+  owner?: T;
+  team?: T;
+  members?: T;
+  status?: T;
+  priority?: T;
+  startDate?: T;
+  targetEndDate?: T;
+  actualEndDate?: T;
+  budget?: T;
+  progress?: T;
+  tags?: T;
   updatedAt?: T;
   createdAt?: T;
 }

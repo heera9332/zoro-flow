@@ -13,6 +13,7 @@ import { Permissions } from './collections/Permissions'
 import { RolePermissions } from './collections/RolePermissions'
 import { Teams } from './collections/Teams'
 import { AuditLogs } from './collections/AuditLogs'
+import { Projects } from './collections/Projects'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -34,6 +35,7 @@ export default buildConfig({
     Permissions,
     RolePermissions,
     Teams,
+    Projects,
     AuditLogs,
     Media,
   ],

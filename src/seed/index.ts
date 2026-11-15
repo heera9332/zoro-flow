@@ -4,11 +4,13 @@ import config from '../payload.config'
 import { seedPermissions } from './seedPermissions'
 import { seedTeams } from './seedTeams'
 import { seedUsers } from './seedUsers'
+import { seedProjects } from './seedProjects'
 
 export async function seedAll(payload: Payload): Promise<{
   roles: Record<string, string | number>
   teams: Record<string, string | number>
   users: Record<string, string | number>
+  projects: Record<string, string | number>
 }> {
   payload.logger.info('Starting database seeding...')
 
@@ -27,7 +29,12 @@ export async function seedAll(payload: Payload): Promise<{
   const userDocs = await seedUsers(payload, roleDocs, teamDocs)
   payload.logger.info(`✓ Seeded ${Object.keys(userDocs).length} initial users.`)
 
-  // 4. Record Audit Log
+  // 4. Seed Projects
+  payload.logger.info('Seeding default projects...')
+  const projectDocs = await seedProjects(payload, teamDocs, userDocs)
+  payload.logger.info(`✓ Seeded ${Object.keys(projectDocs).length} sample projects.`)
+
+  // 5. Record Audit Log
   const adminId = userDocs['admin@zoroflow.com']
   await payload.create({
     collection: 'audit-logs',
@@ -40,6 +47,7 @@ export async function seedAll(payload: Payload): Promise<{
         roles: Object.keys(roleDocs),
         teams: Object.keys(teamDocs),
         users: Object.keys(userDocs),
+        projects: Object.keys(projectDocs),
         timestamp: new Date().toISOString(),
       },
       timestamp: new Date().toISOString(),
@@ -54,6 +62,7 @@ export async function seedAll(payload: Payload): Promise<{
     roles: roleDocs,
     teams: teamDocs,
     users: userDocs,
+    projects: projectDocs,
   }
 }
 
