@@ -15,8 +15,8 @@ export interface SeedUserConfig {
 
 export const defaultUsers: SeedUserConfig[] = [
   {
-    email: 'heera9331@gmail.com',
-    password: process.env.ADMIN_DEFAULT_PASSWORD || 'admin',
+    email: 'admin@zoroflow.com',
+    password: process.env.ADMIN_DEFAULT_PASSWORD || 'Password123!',
     displayName: 'Admin User',
     roleSlug: 'super-admin',
     teamSlugs: ['operations'],
@@ -24,6 +24,18 @@ export const defaultUsers: SeedUserConfig[] = [
     profile: {
       firstName: 'System',
       lastName: 'Administrator',
+    },
+  },
+  {
+    email: 'heera9331@gmail.com',
+    password: process.env.ADMIN_DEFAULT_PASSWORD || 'Password123!',
+    displayName: 'Heera Singh',
+    roleSlug: 'super-admin',
+    teamSlugs: ['operations'],
+    status: 'active',
+    profile: {
+      firstName: 'Heera',
+      lastName: 'Singh',
     },
   },
   {
@@ -79,7 +91,7 @@ export const defaultUsers: SeedUserConfig[] = [
 export async function seedUsers(
   payload: Payload,
   roleDocs: Record<string, string | number>,
-  teamDocs: Record<string, string | number>,
+  teamDocs: Record<string, string | number>
 ): Promise<Record<string, string | number>> {
   const userDocs: Record<string, string | number> = {}
 
@@ -139,7 +151,7 @@ export async function seedUsers(
     engineering: 'pm@zoroflow.com',
     'product-design': 'pm@zoroflow.com',
     'sales-growth': 'sales@zoroflow.com',
-    operations: 'admin@zoroflow.com',
+    operations: userDocs['admin@zoroflow.com'] ? 'admin@zoroflow.com' : 'heera9331@gmail.com',
   }
 
   for (const [teamSlug, managerEmail] of Object.entries(managerAssignments)) {

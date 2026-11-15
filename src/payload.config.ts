@@ -1,5 +1,6 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
@@ -15,6 +16,10 @@ import { AuditLogs } from './collections/AuditLogs'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+
+const mailHost = process.env.MAIL_HOST
+const mailPort = Number(process.env.MAIL_PORT || 465)
+const isSecure = process.env.MAIL_ENCRYPTION === 'ssl' || mailPort === 465
 
 export default buildConfig({
   admin: {
@@ -33,6 +38,22 @@ export default buildConfig({
     Media,
   ],
   editor: lexicalEditor(),
+  email: mailHost
+    ? nodemailerAdapter({
+        defaultFromAddress: process.env.MAIL_FROM_ADDRESS || 'noreply@example.com',
+        defaultFromName: process.env.MAIL_FROM_NAME || 'ZoroFlow',
+        skipVerify: true,
+        transportOptions: {
+          host: mailHost,
+          port: mailPort,
+          secure: isSecure,
+          auth: {
+            user: process.env.MAIL_USERNAME || '',
+            pass: process.env.MAIL_PASSWORD || '',
+          },
+        },
+      })
+    : undefined,
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
