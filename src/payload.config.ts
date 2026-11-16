@@ -14,6 +14,9 @@ import { RolePermissions } from './collections/RolePermissions'
 import { Teams } from './collections/Teams'
 import { AuditLogs } from './collections/AuditLogs'
 import { Projects } from './collections/Projects'
+import { Tasks } from './collections/Tasks'
+import { Comments } from './collections/Comments'
+import { defaultLexical } from './fields/defaultLexical'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -36,10 +39,12 @@ export default buildConfig({
     RolePermissions,
     Teams,
     Projects,
+    Tasks,
+    Comments,
     AuditLogs,
     Media,
   ],
-  editor: lexicalEditor(),
+  editor: defaultLexical,
   email: mailHost
     ? nodemailerAdapter({
         defaultFromAddress: process.env.MAIL_FROM_ADDRESS || 'noreply@example.com',

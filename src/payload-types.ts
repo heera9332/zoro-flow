@@ -73,6 +73,8 @@ export interface Config {
     'role-permissions': RolePermission;
     teams: Team;
     projects: Project;
+    tasks: Task;
+    comments: Comment;
     'audit-logs': AuditLog;
     media: Media;
     'payload-kv': PayloadKv;
@@ -92,6 +94,8 @@ export interface Config {
     'role-permissions': RolePermissionsSelect<false> | RolePermissionsSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
     projects: ProjectsSelect<false> | ProjectsSelect<true>;
+    tasks: TasksSelect<false> | TasksSelect<true>;
+    comments: CommentsSelect<false> | CommentsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -287,6 +291,111 @@ export interface Project {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tasks".
+ */
+export interface Task {
+  id: number;
+  title: string;
+  slug: string;
+  description?: string | null;
+  project?: (number | null) | Project;
+  /**
+   * Parent task if this is a subtask
+   */
+  parentTask?: (number | null) | Task;
+  status: 'todo' | 'in-progress' | 'review' | 'completed' | 'cancelled';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  assignee?: (number | null) | User;
+  createdBy?: (number | null) | User;
+  team?: (number | null) | Team;
+  startDate?: string | null;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  /**
+   * Estimated hours to complete
+   */
+  estimatedHours?: number | null;
+  /**
+   * Total hours logged
+   */
+  loggedHours?: number | null;
+  /**
+   * Position order for Kanban view
+   */
+  order?: number | null;
+  /**
+   * Task tags / labels
+   */
+  tags?: string[] | null;
+  /**
+   * Task file attachments
+   */
+  attachments?: (number | Media)[] | null;
+  /**
+   * Time entries logged on this task
+   */
+  timeEntries?:
+    | {
+        user: number | User;
+        hours: number;
+        date: string;
+        note?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments".
+ */
+export interface Comment {
+  id: number;
+  /**
+   * Comment content with rich text formatting
+   */
+  content: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  author?: (number | null) | User;
+  /**
+   * Associated task
+   */
+  task?: (number | null) | Task;
+  /**
+   * Associated project
+   */
+  project?: (number | null) | Project;
+  /**
+   * Parent comment for threaded replies
+   */
+  parentComment?: (number | null) | Comment;
+  /**
+   * Users mentioned in this comment
+   */
+  mentions?: (number | User)[] | null;
+  /**
+   * Whether this comment was modified after creation
+   */
+  isEdited?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-logs".
  */
 export interface AuditLog {
@@ -356,6 +465,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'projects';
         value: number | Project;
+      } | null)
+    | ({
+        relationTo: 'tasks';
+        value: number | Task;
+      } | null)
+    | ({
+        relationTo: 'comments';
+        value: number | Comment;
       } | null)
     | ({
         relationTo: 'audit-logs';
@@ -515,6 +632,56 @@ export interface ProjectsSelect<T extends boolean = true> {
   budget?: T;
   progress?: T;
   tags?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tasks_select".
+ */
+export interface TasksSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  description?: T;
+  project?: T;
+  parentTask?: T;
+  status?: T;
+  priority?: T;
+  assignee?: T;
+  createdBy?: T;
+  team?: T;
+  startDate?: T;
+  dueDate?: T;
+  completedAt?: T;
+  estimatedHours?: T;
+  loggedHours?: T;
+  order?: T;
+  tags?: T;
+  attachments?: T;
+  timeEntries?:
+    | T
+    | {
+        user?: T;
+        hours?: T;
+        date?: T;
+        note?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments_select".
+ */
+export interface CommentsSelect<T extends boolean = true> {
+  content?: T;
+  author?: T;
+  task?: T;
+  project?: T;
+  parentComment?: T;
+  mentions?: T;
+  isEdited?: T;
   updatedAt?: T;
   createdAt?: T;
 }

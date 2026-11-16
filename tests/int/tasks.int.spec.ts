@@ -1,0 +1,367 @@
+import { getPayload, Payload } from 'payload'
+import config from '@/payload.config'
+import { describe, it, beforeAll, expect } from 'vitest'
+import { seedAll } from '@/seed/index'
+
+let payload: Payload
+
+describe('Tasks Collection & Authorization', () => {
+  let seededData: Awaited<ReturnType<typeof seedAll>>
+  let adminUser: any
+  let pmUser: any
+  let devUser: any
+  let salesUser: any
+
+  beforeAll(async () => {
+    const payloadConfig = await config
+    payload = await getPayload({ config: payloadConfig })
+
+    // Seed permissions, roles, teams, users, projects, and tasks
+    seededData = await seedAll(payload)
+
+    adminUser = await payload.findByID({
+      collection: 'users',
+      id: seededData.users['admin@zoroflow.com'],
+      overrideAccess: true,
+    })
+
+    pmUser = await payload.findByID({
+      collection: 'users',
+      id: seededData.users['pm@zoroflow.com'],
+      overrideAccess: true,
+    })
+
+    devUser = await payload.findByID({
+      collection: 'users',
+      id: seededData.users['dev@zoroflow.com'],
+      overrideAccess: true,
+    })
+
+    salesUser = await payload.findByID({
+      collection: 'users',
+      id: seededData.users['sales@zoroflow.com'],
+      overrideAccess: true,
+    })
+  })
+
+  it('denies unauthenticated requests to read tasks', async () => {
+    await expect(
+      payload.find({
+        collection: 'tasks',
+        user: null as any,
+        overrideAccess: false,
+      })
+    ).rejects.toThrow()
+  })
+
+  it('allows Super Admin to view all tasks across all teams', async () => {
+    const adminTasks = await payload.find({
+      collection: 'tasks',
+      user: adminUser,
+      overrideAccess: false,
+    })
+    expect(adminTasks.totalDocs).toBeGreaterThanOrEqual(5)
+  })
+
+  it('scopes Project Manager view to their assigned teams and own tasks', async () => {
+    // PM is on Engineering and Product & Design teams
+    const pmTasks = await payload.find({
+      collection: 'tasks',
+      user: pmUser,
+      limit: 100,
+      overrideAccess: false,
+    })
+
+    const slugs = pmTasks.docs.map((t) => t.slug)
+    // Should include engineering and product-design tasks
+    expect(slugs).toContain('setup-dynamic-rbac-schema')
+    expect(slugs).toContain('implement-tasks-collection')
+    expect(slugs).toContain('design-kanban-board')
+    expect(slugs).toContain('onboarding-interview-synthesis')
+    // Should NOT include Sales Campaign task (team: sales-growth, assignee: salesUser, creator: salesUser)
+    expect(slugs).not.toContain('draft-enterprise-outreach-templates')
+  })
+
+  it('scopes Developer view to only tasks assigned to them or created by them', async () => {
+    // Dev has 'own' scope for tasks.view
+    const devTasks = await payload.find({
+      collection: 'tasks',
+      user: devUser,
+      limit: 100,
+      overrideAccess: false,
+    })
+
+    const slugs = devTasks.docs.map((t) => t.slug)
+    // Dev is assignee for setup-dynamic-rbac-schema, implement-tasks-collection, design-kanban-board
+    expect(slugs).toContain('setup-dynamic-rbac-schema')
+    expect(slugs).toContain('implement-tasks-collection')
+    expect(slugs).toContain('design-kanban-board')
+    // Should not see PM's or Sales's tasks where Dev is neither assignee nor creator
+    expect(slugs).not.toContain('onboarding-interview-synthesis')
+    expect(slugs).not.toContain('draft-enterprise-outreach-templates')
+  })
+
+  it('prevents Developer from assigning a task to someone else without tasks.assign', async () => {
+    // Dev does not have tasks.assign permission
+    await expect(
+      payload.create({
+        collection: 'tasks',
+        data: {
+          title: 'Dev Delegating Task',
+          slug: `dev-delegating-${Date.now()}`,
+          status: 'todo',
+          priority: 'medium',
+          assignee: pmUser.id,
+          createdBy: devUser.id,
+        },
+        user: devUser,
+        overrideAccess: false,
+      })
+    ).rejects.toThrow(/permission to assign tasks to other users/)
+  })
+
+  it('allows Developer to create a task assigned to themselves', async () => {
+    const devCreatedTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Dev Self Assigned Spike',
+        slug: `dev-spike-${Date.now()}`,
+        status: 'todo',
+        priority: 'low',
+        assignee: devUser.id,
+        createdBy: devUser.id,
+      },
+      user: devUser,
+      overrideAccess: false,
+    })
+
+    expect(devCreatedTask.id).toBeDefined()
+    expect(devCreatedTask.title).toBe('Dev Self Assigned Spike')
+    expect(
+      typeof devCreatedTask.createdBy === 'object'
+        ? devCreatedTask.createdBy?.id
+        : devCreatedTask.createdBy
+    ).toBe(devUser.id)
+  })
+
+  it('allows user with tasks.complete to mark a task as completed and sets completedAt', async () => {
+    // Dev has tasks.complete with 'own' scope
+    const devTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Task To Complete',
+        slug: `task-to-complete-${Date.now()}`,
+        status: 'in-progress',
+        priority: 'medium',
+        assignee: devUser.id,
+        createdBy: devUser.id,
+      },
+      user: devUser,
+      overrideAccess: false,
+    })
+
+    expect(devTask.completedAt).toBeFalsy()
+
+    const completed = await payload.update({
+      collection: 'tasks',
+      id: devTask.id,
+      data: {
+        status: 'completed',
+      },
+      user: devUser,
+      overrideAccess: false,
+    })
+
+    expect(completed.status).toBe('completed')
+    expect(completed.completedAt).toBeDefined()
+  })
+
+  it('prevents a user without tasks.complete from marking a task completed', async () => {
+    // Create a role with tasks.view and tasks.update, but without tasks.complete
+    const roleNoComplete = await payload.create({
+      collection: 'roles',
+      data: {
+        name: 'Updater Without Complete',
+        slug: `no-complete-${Date.now()}`,
+        status: 'active',
+      },
+      overrideAccess: true,
+    })
+
+    const viewPerm = await payload.find({
+      collection: 'permissions',
+      where: { slug: { equals: 'tasks.view' } },
+      overrideAccess: true,
+    })
+    const updatePerm = await payload.find({
+      collection: 'permissions',
+      where: { slug: { equals: 'tasks.update' } },
+      overrideAccess: true,
+    })
+
+    await payload.create({
+      collection: 'role-permissions',
+      data: {
+        role: roleNoComplete.id as any,
+        scope: 'all',
+        permissions: [viewPerm.docs[0].id as any, updatePerm.docs[0].id as any],
+      },
+      overrideAccess: true,
+    })
+
+    const updaterUser = await payload.create({
+      collection: 'users',
+      data: {
+        email: `updater-no-complete-${Date.now()}@example.com`,
+        password: 'password123',
+        status: 'active',
+        roles: [roleNoComplete.id as any],
+      },
+      overrideAccess: true,
+    })
+
+    const taskToUpdate = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Task To Test Without Complete Perm',
+        slug: `task-no-complete-${Date.now()}`,
+        status: 'in-progress',
+        priority: 'medium',
+        assignee: updaterUser.id,
+        createdBy: updaterUser.id,
+      },
+      overrideAccess: true,
+    })
+
+    // User can update other fields like description
+    const updatedDesc = await payload.update({
+      collection: 'tasks',
+      id: taskToUpdate.id,
+      data: {
+        description: 'Updated task description',
+      },
+      user: updaterUser,
+      overrideAccess: false,
+    })
+    expect(updatedDesc.description).toBe('Updated task description')
+
+    // But cannot change status to completed
+    await expect(
+      payload.update({
+        collection: 'tasks',
+        id: taskToUpdate.id,
+        data: {
+          status: 'completed',
+        },
+        user: updaterUser,
+        overrideAccess: false,
+      })
+    ).rejects.toThrow(/permission to change task completion status/)
+  })
+
+  it('supports parentTask subtask relationships and calculates loggedHours from timeEntries', async () => {
+    const parent = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Parent Epic Task',
+        slug: `parent-epic-${Date.now()}`,
+        status: 'todo',
+        priority: 'high',
+        assignee: pmUser.id,
+        createdBy: pmUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    const subtask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Subtask 1',
+        slug: `subtask-1-${Date.now()}`,
+        parentTask: parent.id,
+        status: 'todo',
+        priority: 'medium',
+        assignee: pmUser.id,
+        createdBy: pmUser.id,
+        timeEntries: [
+          {
+            user: pmUser.id,
+            hours: 3.5,
+            date: new Date().toISOString(),
+            note: 'Initial research',
+          },
+          {
+            user: pmUser.id,
+            hours: 2.0,
+            date: new Date().toISOString(),
+            note: 'Spec writing',
+          },
+        ],
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    expect(subtask.parentTask).toBeDefined()
+    const parentId =
+      typeof subtask.parentTask === 'object' ? subtask.parentTask?.id : subtask.parentTask
+    expect(parentId).toBe(parent.id)
+    expect(subtask.loggedHours).toBe(5.5)
+  })
+
+  it('creates audit log entries when tasks are created and updated', async () => {
+    const task = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Audit Log Test Task',
+        slug: `audit-test-task-${Date.now()}`,
+        status: 'todo',
+        priority: 'low',
+        assignee: pmUser.id,
+        createdBy: pmUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    const auditLogs = await payload.find({
+      collection: 'audit-logs',
+      where: {
+        and: [
+          { module: { equals: 'tasks' } },
+          { resourceId: { equals: String(task.id) } },
+        ],
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    expect(auditLogs.totalDocs).toBeGreaterThanOrEqual(1)
+    expect(auditLogs.docs[0].action).toBe('tasks.create')
+  })
+
+  it('allows creating tasks completely independently without project, team, or assignee', async () => {
+    const independentTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Completely Independent Task',
+        slug: `independent-task-${Date.now()}`,
+        status: 'todo',
+        priority: 'medium',
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    expect(independentTask.id).toBeDefined()
+    expect(independentTask.project).toBeFalsy()
+    expect(independentTask.team).toBeFalsy()
+    expect(independentTask.assignee).toBeFalsy()
+    expect(
+      typeof independentTask.createdBy === 'object'
+        ? independentTask.createdBy?.id
+        : independentTask.createdBy
+    ).toBe(pmUser.id)
+  })
+})

@@ -5,12 +5,16 @@ import { seedPermissions } from './seedPermissions'
 import { seedTeams } from './seedTeams'
 import { seedUsers } from './seedUsers'
 import { seedProjects } from './seedProjects'
+import { seedTasks } from './seedTasks'
+import { seedComments } from './seedComments'
 
 export async function seedAll(payload: Payload): Promise<{
   roles: Record<string, string | number>
   teams: Record<string, string | number>
   users: Record<string, string | number>
   projects: Record<string, string | number>
+  tasks: Record<string, string | number>
+  comments: Record<string, string | number>
 }> {
   payload.logger.info('Starting database seeding...')
 
@@ -34,7 +38,17 @@ export async function seedAll(payload: Payload): Promise<{
   const projectDocs = await seedProjects(payload, teamDocs, userDocs)
   payload.logger.info(`✓ Seeded ${Object.keys(projectDocs).length} sample projects.`)
 
-  // 5. Record Audit Log
+  // 5. Seed Tasks
+  payload.logger.info('Seeding default tasks...')
+  const taskDocs = await seedTasks(payload, teamDocs, userDocs, projectDocs)
+  payload.logger.info(`✓ Seeded ${Object.keys(taskDocs).length} sample tasks.`)
+
+  // 6. Seed Comments
+  payload.logger.info('Seeding default comments...')
+  const commentDocs = await seedComments(payload, userDocs, projectDocs, taskDocs)
+  payload.logger.info(`✓ Seeded ${Object.keys(commentDocs).length} sample comments.`)
+
+  // 7. Record Audit Log
   const adminId = userDocs['admin@zoroflow.com']
   await payload.create({
     collection: 'audit-logs',
@@ -48,6 +62,8 @@ export async function seedAll(payload: Payload): Promise<{
         teams: Object.keys(teamDocs),
         users: Object.keys(userDocs),
         projects: Object.keys(projectDocs),
+        tasks: Object.keys(taskDocs),
+        comments: Object.keys(commentDocs),
         timestamp: new Date().toISOString(),
       },
       timestamp: new Date().toISOString(),
@@ -63,6 +79,8 @@ export async function seedAll(payload: Payload): Promise<{
     teams: teamDocs,
     users: userDocs,
     projects: projectDocs,
+    tasks: taskDocs,
+    comments: commentDocs,
   }
 }
 
