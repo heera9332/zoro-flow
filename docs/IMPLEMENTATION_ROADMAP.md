@@ -3,12 +3,14 @@
 Implement in small, reviewable phases. Do not generate the entire application in one pass.
 
 ## Phase 0 — Repository audit
+
 - Inspect repository, package manager, framework versions, existing Payload config, auth setup, UI system, lint/typecheck/test scripts.
 - Confirm whether this is a new app or an existing CRM repository.
 - Produce a short repository audit and proposed file plan.
 - Do not modify code in this phase.
 
 ## Phase 1 — Foundation
+
 - Confirm Payload 3.x and PostgreSQL adapter compatibility.
 - Configure PostgreSQL and environment variables.
 - Establish migrations and backup approach.
@@ -20,6 +22,7 @@ Implement in small, reviewable phases. Do not generate the entire application in
 Acceptance: app starts, migrations run, seed is repeatable, no default privilege escalation.
 
 ## Phase 2 — RBAC engine
+
 - Implement permission registry and resolver.
 - Implement resource policies.
 - Implement scoped collection access.
@@ -31,6 +34,7 @@ Acceptance: app starts, migrations run, seed is repeatable, no default privilege
 Acceptance: all RBAC tests pass, including cross-team and privilege escalation cases.
 
 ## Phase 3 — Core workspace
+
 - Dashboard shell and navigation.
 - Employees and teams management.
 - Projects and milestones.
@@ -40,6 +44,7 @@ Acceptance: all RBAC tests pass, including cross-team and privilege escalation c
 Acceptance: each module uses the central authorization engine.
 
 ## Phase 4 — CRM
+
 - Leads and pipeline stages.
 - Follow-up activities.
 - Clients and contacts.
@@ -49,6 +54,7 @@ Acceptance: each module uses the central authorization engine.
 Acceptance: conversion is safe against retries and access is scope-filtered.
 
 ## Phase 5 — Documents and reporting
+
 - Access-controlled document metadata and uploads.
 - Project, task, lead, and workload reports.
 - Scoped exports.
@@ -57,6 +63,7 @@ Acceptance: conversion is safe against retries and access is scope-filtered.
 Acceptance: dashboards, aggregate queries, and exports do not leak inaccessible records.
 
 ## Phase 6 — Notifications and hardening
+
 - In-app notifications.
 - Due-date reminders.
 - Optional realtime updates where justified.
@@ -65,7 +72,9 @@ Acceptance: dashboards, aggregate queries, and exports do not leak inaccessible 
 - Security review and production deployment.
 
 ## Per-feature delivery protocol
+
 For each feature:
+
 1. State assumptions and affected files.
 2. Define schema and migration implications.
 3. Implement backend and authorization first.
