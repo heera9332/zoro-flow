@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, Where } from 'payload'
 import { accessFor, hasPermission } from '../access/rbac'
 
 export const Users: CollectionConfig = {
@@ -8,6 +8,50 @@ export const Users: CollectionConfig = {
     useAsTitle: 'email',
     defaultColumns: ['email', 'displayName', 'status', 'roles', 'createdAt'],
   },
+  endpoints: [
+    {
+      path: '/mention-search',
+      method: 'get',
+      handler: async (req) => {
+        if (!req.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        const query = (
+          req.searchParams?.get('query') ||
+          (typeof req.query?.query === 'string' ? req.query.query : '') ||
+          ''
+        ).trim()
+
+        const where: Where = {
+          status: { equals: 'active' },
+        }
+
+        if (query) {
+          where.or = [
+            { displayName: { contains: query } },
+            { email: { contains: query } },
+          ]
+        }
+
+        const results = await req.payload.find({
+          collection: 'users',
+          where,
+          depth: 0,
+          limit: 20,
+          overrideAccess: true,
+        })
+
+        const users = results.docs.map((u) => ({
+          id: u.id,
+          displayName: u.displayName || '',
+          email: u.email,
+        }))
+
+        return Response.json({ docs: users, users })
+      },
+    },
+  ],
   access: {
     read: accessFor('employees.view', undefined, true),
     create: async ({ req }) => {

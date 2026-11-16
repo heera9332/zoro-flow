@@ -247,4 +247,43 @@ describe('Comments Collection (RichText, Threading, Mentions)', () => {
     )
     expect(mentions).toContain(devUser.id)
   })
+
+  it('supports mention search endpoint for active users with safe projection', async () => {
+    const userConfig = payload.collections['users'].config
+    const endpoints = Array.isArray(userConfig.endpoints) ? userConfig.endpoints : []
+    const endpoint = endpoints.find((e: any) => e.path === '/mention-search')
+    expect(endpoint).toBeDefined()
+
+    // 1. Unauthenticated request should be rejected (401)
+    const unauthReq: any = {
+      user: null,
+      query: { query: 'dev' },
+      searchParams: new URLSearchParams('query=dev'),
+      payload,
+    }
+    const unauthRes = await endpoint!.handler(unauthReq)
+    expect(unauthRes.status).toBe(401)
+
+    // 2. Authenticated search by display name / email
+    const authReq: any = {
+      user: devUser,
+      query: { query: 'dev' },
+      searchParams: new URLSearchParams('query=dev'),
+      payload,
+    }
+    const authRes = await endpoint!.handler(authReq)
+    expect(authRes.status).toBe(200)
+    const authData = await authRes.json()
+    expect(authData.users).toBeDefined()
+    expect(authData.users.length).toBeGreaterThan(0)
+    expect(authData.users.some((u: any) => u.email.includes('dev'))).toBe(true)
+
+    // 3. Verifies safe projection (no sensitive fields like salt or hash)
+    const firstUser = authData.users[0]
+    expect(firstUser).toHaveProperty('id')
+    expect(firstUser).toHaveProperty('email')
+    expect(firstUser).toHaveProperty('displayName')
+    expect(firstUser).not.toHaveProperty('salt')
+    expect(firstUser).not.toHaveProperty('hash')
+  })
 })

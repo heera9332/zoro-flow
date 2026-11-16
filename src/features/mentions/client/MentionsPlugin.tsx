@@ -7,7 +7,7 @@ import {
   useBasicTypeaheadTriggerMatch,
 } from '@lexical/react/LexicalTypeaheadMenuPlugin.js'
 import { $createTextNode, type TextNode } from 'lexical'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as ReactDOM from 'react-dom'
 import { $createMentionNode } from '../nodes/MentionNode'
 
@@ -30,53 +30,159 @@ interface UserRecord {
   email: string
 }
 
+/**
+ * Fetch mention-compatible users with fallback.
+ * Primary: /api/users/mention-search?query=...
+ * Secondary: /api/users with where clause
+ */
+async function fetchMentionUsers(
+  query: string,
+  signal?: AbortSignal
+): Promise<UserRecord[]> {
+  const trimmed = query.trim()
+  try {
+    const url = trimmed
+      ? `/api/users/mention-search?query=${encodeURIComponent(trimmed)}`
+      : `/api/users/mention-search`
+    const res = await fetch(url, { signal })
+    if (res.ok) {
+      const data = await res.json()
+      const list = data?.docs || data?.users
+      if (Array.isArray(list)) return list
+    }
+  } catch (err: unknown) {
+    if ((err as Error)?.name === 'AbortError') throw err
+  }
+
+  // Fallback to standard Payload REST endpoint if custom endpoint is unavailable
+  try {
+    let url = '/api/users?depth=0&limit=20'
+    if (trimmed) {
+      const where = {
+        or: [
+          { displayName: { contains: trimmed } },
+          { email: { contains: trimmed } },
+        ],
+      }
+      url = `/api/users?depth=0&limit=15&where=${encodeURIComponent(JSON.stringify(where))}`
+    }
+    const res = await fetch(url, { signal })
+    if (res.ok) {
+      const data = await res.json()
+      if (Array.isArray(data?.docs)) return data.docs
+    }
+  } catch (err: unknown) {
+    if ((err as Error)?.name === 'AbortError') throw err
+  }
+
+  return []
+}
+
 export function MentionsPlugin(): React.ReactElement | null {
   const [editor] = useLexicalComposerContext()
   const [queryString, setQueryString] = useState<string | null>(null)
-  const [users, setUsers] = useState<UserRecord[]>([])
+  const [initialUsers, setInitialUsers] = useState<UserRecord[]>([])
+  const [searchResults, setSearchResults] = useState<UserRecord[]>([])
+  const [isLoading, setIsLoading] = useState<boolean>(false)
+  const abortControllerRef = useRef<AbortController | null>(null)
 
-  // Fetch initial users from Payload REST API for quick autocomplete
+  // 1. Fetch initial users list on mount for immediate availability
   useEffect(() => {
     let isMounted = true
-    async function loadUsers() {
+    async function loadInitial() {
       try {
-        const res = await fetch('/api/users?depth=0&limit=50')
-        if (!res.ok) return
-        const data = await res.json()
-        if (isMounted && data?.docs) {
-          setUsers(data.docs)
+        const users = await fetchMentionUsers('')
+        if (isMounted && users.length) {
+          setInitialUsers(users)
         }
       } catch {
-        // Silently ignore network errors in non-browser or test context
+        // Silently ignore in non-browser or test context
       }
     }
-    void loadUsers()
+    void loadInitial()
     return () => {
       isMounted = false
     }
   }, [])
+
+  // 2. Debounced search effect when user types after '@'
+  useEffect(() => {
+    if (queryString === null) {
+      setIsLoading(false)
+      return
+    }
+
+    const trimmed = queryString.trim()
+
+    // If query is empty, no server search needed (initialUsers covers it)
+    if (!trimmed) {
+      setSearchResults([])
+      setIsLoading(false)
+      return
+    }
+
+    setIsLoading(true)
+
+    // Debounce 250ms
+    const timer = setTimeout(() => {
+      abortControllerRef.current?.abort()
+      const controller = new AbortController()
+      abortControllerRef.current = controller
+
+      fetchMentionUsers(trimmed, controller.signal)
+        .then((results) => {
+          setSearchResults(results)
+          setIsLoading(false)
+        })
+        .catch((err: unknown) => {
+          if ((err as Error)?.name !== 'AbortError') {
+            setIsLoading(false)
+          }
+        })
+    }, 250)
+
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [queryString])
 
   // Trigger matches when typing '@' followed by non-punctuation characters
   const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('@', {
     minLength: 0,
   })
 
-  // Filter matching users
+  // 3. Memoized options: combine server results with instant local filtering
   const options = useMemo(() => {
     const q = queryString ? queryString.toLowerCase().trim() : ''
-    return users
-      .filter((u) => {
-        if (!q) return true
-        const nameMatch = u.displayName?.toLowerCase().includes(q)
-        const emailMatch = u.email.toLowerCase().includes(q)
-        return Boolean(nameMatch || emailMatch)
-      })
+    const pool = new Map<string | number, UserRecord>()
+
+    // Priority 1: Add server search results
+    for (const u of searchResults) {
+      pool.set(u.id, u)
+    }
+
+    // Priority 2: Add locally matched initial users (zero-latency feedback)
+    for (const u of initialUsers) {
+      if (!pool.has(u.id)) {
+        if (!q) {
+          pool.set(u.id, u)
+        } else {
+          const nameMatch = u.displayName?.toLowerCase().includes(q)
+          const emailMatch = u.email.toLowerCase().includes(q)
+          if (nameMatch || emailMatch) {
+            pool.set(u.id, u)
+          }
+        }
+      }
+    }
+
+    return Array.from(pool.values())
       .slice(0, 8)
       .map((u) => {
         const label = u.displayName || u.email.split('@')[0]
         return new MentionOption(u.id, label, u.email)
       })
-  }, [users, queryString])
+  }, [searchResults, initialUsers, queryString])
 
   const onSelectOption = useCallback(
     (
@@ -108,9 +214,10 @@ export function MentionsPlugin(): React.ReactElement | null {
         anchorElementRef,
         { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }
       ) => {
-        if (!anchorElementRef.current || !options.length) {
+        if (!anchorElementRef.current || (options.length === 0 && !isLoading && !queryString)) {
           return null
         }
+
         return ReactDOM.createPortal(
           <div
             className="mention-typeahead-popup"
@@ -120,9 +227,9 @@ export function MentionsPlugin(): React.ReactElement | null {
               borderRadius: '8px',
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
               padding: '4px',
-              minWidth: '220px',
-              maxWidth: '320px',
-              maxHeight: '240px',
+              minWidth: '240px',
+              maxWidth: '340px',
+              maxHeight: '260px',
               overflowY: 'auto',
               zIndex: 99999,
             }}
@@ -135,88 +242,126 @@ export function MentionsPlugin(): React.ReactElement | null {
                 letterSpacing: '0.05em',
                 color: 'var(--theme-elevation-400, #94a3b8)',
                 padding: '4px 8px 6px 8px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
               }}
             >
-              Mention User
+              <span>Mention User</span>
+              {isLoading && (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 500,
+                    textTransform: 'none',
+                    color: 'var(--theme-primary-500, #3b82f6)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  Searching...
+                </span>
+              )}
             </div>
-            <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-              {options.map((option, i) => {
-                const isSelected = selectedIndex === i
-                return (
-                  <li
-                    key={option.key}
-                    tabIndex={-1}
-                    ref={option.setRefElement}
-                    role="option"
-                    aria-selected={isSelected}
-                    style={{
-                      padding: '6px 8px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      backgroundColor: isSelected
-                        ? 'var(--theme-elevation-150, #f1f5f9)'
-                        : 'transparent',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      transition: 'background-color 0.1s ease',
-                    }}
-                    onClick={() => {
-                      setHighlightedIndex(i)
-                      selectOptionAndCleanUp(option)
-                    }}
-                    onMouseEnter={() => {
-                      setHighlightedIndex(i)
-                    }}
-                  >
-                    <span
+
+            {options.length === 0 ? (
+              <div
+                style={{
+                  padding: '12px 8px',
+                  textAlign: 'center',
+                  fontSize: '12px',
+                  color: 'var(--theme-elevation-500, #64748b)',
+                }}
+              >
+                {isLoading ? 'Searching users...' : 'No users found'}
+              </div>
+            ) : (
+              <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+                {options.map((option, i) => {
+                  const isSelected = selectedIndex === i
+                  return (
+                    <li
+                      key={option.key}
+                      tabIndex={-1}
+                      ref={option.setRefElement}
+                      role="option"
+                      aria-selected={isSelected}
                       style={{
-                        width: '24px',
-                        height: '24px',
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--theme-primary-500, #3b82f6)',
-                        color: '#ffffff',
+                        padding: '6px 8px',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        backgroundColor: isSelected
+                          ? 'var(--theme-elevation-150, #f1f5f9)'
+                          : 'transparent',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        flexShrink: 0,
+                        gap: '8px',
+                        transition: 'background-color 0.1s ease',
+                      }}
+                      onClick={() => {
+                        setHighlightedIndex(i)
+                        selectOptionAndCleanUp(option)
+                      }}
+                      onMouseEnter={() => {
+                        setHighlightedIndex(i)
                       }}
                     >
-                      {option.name.charAt(0).toUpperCase()}
-                    </span>
-                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                       <span
                         style={{
-                          fontWeight: 600,
-                          fontSize: '13px',
-                          color: 'var(--theme-elevation-800, #1e293b)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--theme-primary-500, #3b82f6)',
+                          color: '#ffffff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          flexShrink: 0,
                         }}
                       >
-                        @{option.name}
+                        {option.name.charAt(0).toUpperCase()}
                       </span>
-                      {option.email && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          minWidth: 0,
+                        }}
+                      >
                         <span
                           style={{
-                            fontSize: '11px',
-                            color: 'var(--theme-elevation-500, #64748b)',
+                            fontWeight: 600,
+                            fontSize: '13px',
+                            color: 'var(--theme-elevation-800, #1e293b)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                           }}
                         >
-                          {option.email}
+                          @{option.name}
                         </span>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
+                        {option.email && (
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              color: 'var(--theme-elevation-500, #64748b)',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {option.email}
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </div>,
           anchorElementRef.current
         )
