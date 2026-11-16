@@ -2,6 +2,7 @@ import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 import { describe, it, beforeAll, expect } from 'vitest'
 import { seedAll } from '@/seed/index'
+import { createLexicalContent, createLexicalWithMention } from '@/fields/defaultLexical'
 
 let payload: Payload
 
@@ -238,12 +239,13 @@ describe('Tasks Collection & Authorization', () => {
       collection: 'tasks',
       id: taskToUpdate.id,
       data: {
-        description: 'Updated task description',
+        description: createLexicalContent('Updated task description'),
       },
       user: updaterUser,
       overrideAccess: false,
     })
-    expect(updatedDesc.description).toBe('Updated task description')
+    expect(updatedDesc.description).toBeDefined()
+    expect((updatedDesc.description as any)?.root?.children?.length).toBeGreaterThan(0)
 
     // But cannot change status to completed
     await expect(
@@ -363,5 +365,32 @@ describe('Tasks Collection & Authorization', () => {
         ? independentTask.createdBy?.id
         : independentTask.createdBy
     ).toBe(pmUser.id)
+  })
+
+  it('supports rich text description with mentions on tasks', async () => {
+    const task = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Task with Rich Text Description',
+        slug: `task-richtext-${Date.now()}`,
+        description: createLexicalWithMention(
+          'Please inspect architecture and coordinate with ',
+          devUser.id,
+          'Developer',
+          ' for review.'
+        ),
+        status: 'todo',
+        priority: 'high',
+        createdBy: pmUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    expect(task.id).toBeDefined()
+    expect(task.description).toBeDefined()
+    const children = (task.description as any)?.root?.children
+    expect(children).toBeDefined()
+    expect(children.length).toBeGreaterThan(0)
   })
 })

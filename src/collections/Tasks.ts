@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { accessFor, hasPermission, getRelationId, resolvePermission } from '../access/rbac'
+import { defaultLexical } from '../fields/defaultLexical'
 import { enforceRecordScope } from '../hooks/enforceRecordScope'
 import { logAuditEvent } from '../services/auditService'
 
@@ -94,8 +95,7 @@ export const Tasks: CollectionConfig = {
           const newAssigneeId = getRelationId(data.assignee)
 
           const assigneeChanged =
-            'assignee' in data &&
-            String(newAssigneeId ?? '') !== String(oldAssigneeId ?? '')
+            'assignee' in data && String(newAssigneeId ?? '') !== String(oldAssigneeId ?? '')
 
           if (assigneeChanged) {
             const canAssign = await hasPermission(req, 'tasks.assign')
@@ -108,7 +108,8 @@ export const Tasks: CollectionConfig = {
         // 3. Enforce tasks.complete permission when completing or un-completing
         if (operation === 'update' && originalDoc) {
           const isCompleting = data.status === 'completed' && originalDoc.status !== 'completed'
-          const isReopening = originalDoc.status === 'completed' && data.status && data.status !== 'completed'
+          const isReopening =
+            originalDoc.status === 'completed' && data.status && data.status !== 'completed'
 
           if (isCompleting || isReopening) {
             const canComplete = await hasPermission(req, 'tasks.complete')
@@ -119,12 +120,17 @@ export const Tasks: CollectionConfig = {
         } else if (operation === 'create' && data.status === 'completed') {
           const canComplete = await hasPermission(req, 'tasks.complete')
           if (!canComplete) {
-            throw new Error('You do not have permission to create tasks directly in completed status')
+            throw new Error(
+              'You do not have permission to create tasks directly in completed status',
+            )
           }
         }
 
         // 4. Validate team assignment does not violate user scope
-        const scope = await resolvePermission(req, operation === 'create' ? 'tasks.create' : 'tasks.update')
+        const scope = await resolvePermission(
+          req,
+          operation === 'create' ? 'tasks.create' : 'tasks.update',
+        )
         if (scope === 'team' && data.team) {
           const userDoc = await req.payload.findByID({
             collection: 'users',
@@ -192,10 +198,18 @@ export const Tasks: CollectionConfig = {
       required: true,
       unique: true,
       index: true,
+      admin: {
+        position: 'sidebar',
+      },
     },
     {
       name: 'description',
-      type: 'textarea',
+      type: 'richText',
+      editor: defaultLexical,
+      admin: {
+        description:
+          'Task description with rich text formatting, headings, lists, links, and user mentions',
+      },
     },
     {
       name: 'project',
@@ -279,6 +293,9 @@ export const Tasks: CollectionConfig = {
     },
     {
       type: 'row',
+      admin: {
+        position: 'sidebar',
+      },
       fields: [
         {
           name: 'startDate',
@@ -307,6 +324,9 @@ export const Tasks: CollectionConfig = {
     },
     {
       type: 'row',
+      admin: {
+        position: 'sidebar',
+      },
       fields: [
         {
           name: 'estimatedHours',
@@ -335,14 +355,7 @@ export const Tasks: CollectionConfig = {
       defaultValue: 0,
       admin: {
         description: 'Position order for Kanban view',
-      },
-    },
-    {
-      name: 'tags',
-      type: 'text',
-      hasMany: true,
-      admin: {
-        description: 'Task tags / labels',
+        position: 'sidebar',
       },
     },
     {

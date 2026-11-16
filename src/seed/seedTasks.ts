@@ -1,4 +1,5 @@
 import type { Payload } from 'payload'
+import { createLexicalContent } from '../fields/defaultLexical'
 
 export interface SeedTaskDefinition {
   title: string
@@ -137,7 +138,7 @@ export async function seedTasks(
         data: {
           title: item.title,
           slug: item.slug,
-          description: item.description,
+          description: item.description ? createLexicalContent(item.description) : undefined,
           project: projectId ? (projectId as any) : undefined,
           parentTask: parentTaskId ? (parentTaskId as any) : undefined,
           status: item.status,

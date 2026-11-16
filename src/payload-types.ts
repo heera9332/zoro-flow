@@ -297,7 +297,24 @@ export interface Task {
   id: number;
   title: string;
   slug: string;
-  description?: string | null;
+  /**
+   * Task description with rich text formatting, headings, lists, links, and user mentions
+   */
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   project?: (number | null) | Project;
   /**
    * Parent task if this is a subtask
@@ -323,10 +340,6 @@ export interface Task {
    * Position order for Kanban view
    */
   order?: number | null;
-  /**
-   * Task tags / labels
-   */
-  tags?: string[] | null;
   /**
    * Task file attachments
    */
@@ -656,7 +669,6 @@ export interface TasksSelect<T extends boolean = true> {
   estimatedHours?: T;
   loggedHours?: T;
   order?: T;
-  tags?: T;
   attachments?: T;
   timeEntries?:
     | T
