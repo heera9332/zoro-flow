@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { accessFor, hasPermission, getRelationId } from '../access/rbac'
 import { enforceRecordScope } from '../hooks/enforceRecordScope'
 import { logAuditEvent } from '../services/auditService'
+import { defaultLexical } from '@/fields/defaultLexical'
 
 export const Projects: CollectionConfig = {
   slug: 'projects',
@@ -104,10 +105,18 @@ export const Projects: CollectionConfig = {
       required: true,
       unique: true,
       index: true,
+      admin: {
+        position: 'sidebar',
+      },
     },
     {
       name: 'description',
-      type: 'textarea',
+      type: 'richText',
+      editor: defaultLexical,
+      admin: {
+        description:
+          'Project description with rich text formatting, headings, lists, links, and user mentions',
+      },
     },
     {
       name: 'owner',
@@ -173,6 +182,9 @@ export const Projects: CollectionConfig = {
     },
     {
       type: 'row',
+      admin: {
+        position: 'sidebar',
+      },
       fields: [
         {
           name: 'startDate',
@@ -199,6 +211,9 @@ export const Projects: CollectionConfig = {
     },
     {
       type: 'row',
+      admin: {
+        position: 'sidebar',
+      },
       fields: [
         {
           name: 'budget',

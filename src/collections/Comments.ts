@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { getRelationId, resolvePermission } from '../access/rbac'
 import { defaultLexical, extractMentionsFromLexical } from '../fields/defaultLexical'
 import { logAuditEvent } from '../services/auditService'
+import { createNotification, createBulkNotifications } from '../services/notificationService'
 
 export const Comments: CollectionConfig = {
   slug: 'comments',
@@ -146,6 +147,7 @@ export const Comments: CollectionConfig = {
     ],
     afterChange: [
       async ({ doc, req, operation }) => {
+        // 1. Audit log
         const mentionsCount = Array.isArray(doc.mentions) ? doc.mentions.length : 0
         await logAuditEvent({
           req,
@@ -161,6 +163,72 @@ export const Comments: CollectionConfig = {
             isEdited: doc.isEdited,
           },
         })
+
+        // 2. In-App Notifications
+        const authorId = getRelationId(doc.author)
+        const taskId = getRelationId(doc.task)
+        const projectId = getRelationId(doc.project)
+        const parentCommentId = getRelationId(doc.parentComment)
+
+        // a) Mentions notification on comment creation
+        if (operation === 'create' && Array.isArray(doc.mentions) && doc.mentions.length > 0) {
+          const mentionedIds = (doc.mentions as unknown[])
+            .map(getRelationId)
+            .filter((id: unknown): id is string | number => id !== undefined && id !== null)
+
+          const notifications = mentionedIds.map((recipientId: string | number) => ({
+            recipientId,
+            senderId: authorId,
+            type: 'mention' as const,
+            title: 'You were mentioned in a comment',
+            message: 'You have been mentioned in a comment discussion.',
+            link: taskId
+              ? `/admin/collections/tasks/${taskId}`
+              : `/admin/collections/comments/${doc.id}`,
+            taskId,
+            projectId,
+            commentId: doc.id,
+          }))
+
+          await createBulkNotifications(req.payload, notifications, req)
+        }
+
+        // b) Threaded reply notification (notify author of parent comment)
+        if (operation === 'create' && parentCommentId) {
+          try {
+            const parentComment = await req.payload.findByID({
+              collection: 'comments',
+              id: parentCommentId,
+              depth: 0,
+              overrideAccess: true,
+              req,
+            })
+            if (parentComment) {
+              const parentAuthorId = getRelationId(parentComment.author)
+              if (parentAuthorId) {
+                await createNotification(
+                  req.payload,
+                  {
+                    recipientId: parentAuthorId,
+                    senderId: authorId,
+                    type: 'comment_reply',
+                    title: 'New reply to your comment',
+                    message: 'Someone replied to your comment thread.',
+                    link: taskId
+                      ? `/admin/collections/tasks/${taskId}`
+                      : `/admin/collections/comments/${doc.id}`,
+                    taskId,
+                    projectId,
+                    commentId: doc.id,
+                  },
+                  req
+                )
+              }
+            }
+          } catch {
+            // Ignore error if parent comment was not found
+          }
+        }
       },
     ],
     afterDelete: [

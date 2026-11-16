@@ -75,6 +75,7 @@ export interface Config {
     projects: Project;
     tasks: Task;
     comments: Comment;
+    notifications: Notification;
     'audit-logs': AuditLog;
     media: Media;
     'payload-kv': PayloadKv;
@@ -96,6 +97,7 @@ export interface Config {
     projects: ProjectsSelect<false> | ProjectsSelect<true>;
     tasks: TasksSelect<false> | TasksSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
+    notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -265,7 +267,24 @@ export interface Project {
   id: number;
   title: string;
   slug: string;
-  description?: string | null;
+  /**
+   * Project description with rich text formatting, headings, lists, links, and user mentions
+   */
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   owner: number | User;
   team?: (number | null) | Team;
   members?: (number | User)[] | null;
@@ -341,6 +360,10 @@ export interface Task {
    */
   order?: number | null;
   /**
+   * Task tags / labels
+   */
+  tags?: string[] | null;
+  /**
    * Task file attachments
    */
   attachments?: (number | Media)[] | null;
@@ -404,6 +427,35 @@ export interface Comment {
    * Whether this comment was modified after creation
    */
   isEdited?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notifications".
+ */
+export interface Notification {
+  id: number;
+  /**
+   * Recipient user of the notification
+   */
+  recipient: number | User;
+  /**
+   * User who triggered the action
+   */
+  sender?: (number | null) | User;
+  type: 'task_assigned' | 'mention' | 'task_completed' | 'comment_reply' | 'due_date_reminder' | 'system';
+  title: string;
+  message?: string | null;
+  /**
+   * Link to resource or view (e.g. /admin/collections/tasks/123)
+   */
+  link?: string | null;
+  task?: (number | null) | Task;
+  project?: (number | null) | Project;
+  comment?: (number | null) | Comment;
+  read: boolean;
+  readAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -486,6 +538,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'comments';
         value: number | Comment;
+      } | null)
+    | ({
+        relationTo: 'notifications';
+        value: number | Notification;
       } | null)
     | ({
         relationTo: 'audit-logs';
@@ -669,6 +725,7 @@ export interface TasksSelect<T extends boolean = true> {
   estimatedHours?: T;
   loggedHours?: T;
   order?: T;
+  tags?: T;
   attachments?: T;
   timeEntries?:
     | T
@@ -694,6 +751,25 @@ export interface CommentsSelect<T extends boolean = true> {
   parentComment?: T;
   mentions?: T;
   isEdited?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notifications_select".
+ */
+export interface NotificationsSelect<T extends boolean = true> {
+  recipient?: T;
+  sender?: T;
+  type?: T;
+  title?: T;
+  message?: T;
+  link?: T;
+  task?: T;
+  project?: T;
+  comment?: T;
+  read?: T;
+  readAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

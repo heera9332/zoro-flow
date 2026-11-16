@@ -16,6 +16,7 @@ import { AuditLogs } from './collections/AuditLogs'
 import { Projects } from './collections/Projects'
 import { Tasks } from './collections/Tasks'
 import { Comments } from './collections/Comments'
+import { Notifications } from './collections/Notifications'
 import { defaultLexical } from './fields/defaultLexical'
 
 const filename = fileURLToPath(import.meta.url)
@@ -41,6 +42,7 @@ export default buildConfig({
     Projects,
     Tasks,
     Comments,
+    Notifications,
     AuditLogs,
     Media,
   ],

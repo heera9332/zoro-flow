@@ -1,8 +1,9 @@
 import type { CollectionConfig } from 'payload'
 import { accessFor, hasPermission, getRelationId, resolvePermission } from '../access/rbac'
-import { defaultLexical } from '../fields/defaultLexical'
+import { defaultLexical, extractMentionsFromLexical } from '../fields/defaultLexical'
 import { enforceRecordScope } from '../hooks/enforceRecordScope'
 import { logAuditEvent } from '../services/auditService'
+import { createNotification, createBulkNotifications } from '../services/notificationService'
 
 export const Tasks: CollectionConfig = {
   slug: 'tasks',
@@ -153,7 +154,8 @@ export const Tasks: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, req, operation }) => {
+      async ({ doc, req, operation, previousDoc }) => {
+        // 1. Audit log
         await logAuditEvent({
           req,
           action: `tasks.${operation}`,
@@ -169,6 +171,77 @@ export const Tasks: CollectionConfig = {
             createdBy: getRelationId(doc.createdBy),
           },
         })
+
+        // 2. In-App Notifications
+        const currentAssignee = getRelationId(doc.assignee)
+        const previousAssignee = previousDoc ? getRelationId(previousDoc.assignee) : undefined
+        const creatorId = getRelationId(doc.createdBy)
+        const actorId = req.user?.id
+
+        // a) Task assigned / reassigned notification
+        if (currentAssignee) {
+          const isNewAssignment =
+            operation === 'create' ||
+            (previousAssignee !== undefined && String(previousAssignee) !== String(currentAssignee))
+
+          if (isNewAssignment) {
+            await createNotification(
+              req.payload,
+              {
+                recipientId: currentAssignee,
+                senderId: actorId,
+                type: 'task_assigned',
+                title: `You were assigned to task: "${doc.title}"`,
+                message: `Status: ${doc.status} | Priority: ${doc.priority}`,
+                link: `/admin/collections/tasks/${doc.id}`,
+                taskId: doc.id,
+                projectId: getRelationId(doc.project),
+              },
+              req
+            )
+          }
+        }
+
+        // b) Task completed notification (notify task creator if someone else completed it)
+        if (
+          operation === 'update' &&
+          doc.status === 'completed' &&
+          previousDoc?.status !== 'completed' &&
+          creatorId
+        ) {
+          await createNotification(
+            req.payload,
+            {
+              recipientId: creatorId,
+              senderId: actorId,
+              type: 'task_completed',
+              title: `Task completed: "${doc.title}"`,
+              message: `Task created by you was marked as completed.`,
+              link: `/admin/collections/tasks/${doc.id}`,
+              taskId: doc.id,
+              projectId: getRelationId(doc.project),
+            },
+            req
+          )
+        }
+
+        // c) User mentions in task description
+        if (doc.description) {
+          const mentionedUserIds = extractMentionsFromLexical(doc.description)
+          if (mentionedUserIds.length) {
+            const notifications = mentionedUserIds.map((userId) => ({
+              recipientId: userId,
+              senderId: actorId,
+              type: 'mention' as const,
+              title: `You were mentioned in task: "${doc.title}"`,
+              message: `Mentioned in task description.`,
+              link: `/admin/collections/tasks/${doc.id}`,
+              taskId: doc.id,
+              projectId: getRelationId(doc.project),
+            }))
+            await createBulkNotifications(req.payload, notifications, req)
+          }
+        }
       },
     ],
     afterDelete: [
@@ -356,6 +429,14 @@ export const Tasks: CollectionConfig = {
       admin: {
         description: 'Position order for Kanban view',
         position: 'sidebar',
+      },
+    },
+    {
+      name: 'tags',
+      type: 'text',
+      hasMany: true,
+      admin: {
+        description: 'Task tags / labels',
       },
     },
     {
