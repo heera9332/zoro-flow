@@ -21,7 +21,7 @@ export function getRelationId(value: unknown): string | number | undefined {
 
 export async function resolvePermission(
   req: PayloadRequest,
-  permissionSlug: string
+  permissionSlug: string,
 ): Promise<DataScope | null> {
   if (!req.user?.id) return null
 
@@ -103,17 +103,14 @@ export async function resolvePermission(
   return effectiveScope
 }
 
-export async function hasPermission(
-  req: PayloadRequest,
-  permissionSlug: string
-): Promise<boolean> {
+export async function hasPermission(req: PayloadRequest, permissionSlug: string): Promise<boolean> {
   return Boolean(await resolvePermission(req, permissionSlug))
 }
 
 export async function getScopeFilter(
   req: PayloadRequest,
   collection: ResourcePolicyCollection,
-  scope: DataScope
+  scope: DataScope,
 ): Promise<Where | true> {
   if (scope === 'all') return true
   if (!req.user?.id) return { id: { equals: -1 } }
@@ -175,10 +172,17 @@ export async function getScopeFilter(
   }
 }
 
+/**
+ * Creates an access control function based on a permission slug and collection
+ * @param permissionSlug
+ * @param collection
+ * @param allowSelf
+ * @returns
+ */
 export function accessFor(
   permissionSlug: string,
   collection?: ResourcePolicyCollection,
-  allowSelf?: boolean
+  allowSelf?: boolean,
 ): Access {
   return async ({ req, id }) => {
     if (!req.user?.id) return false
