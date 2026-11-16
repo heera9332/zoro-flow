@@ -2,7 +2,7 @@ import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 import { describe, it, beforeAll, expect } from 'vitest'
 import { seedAll } from '@/seed/index'
-import { createLexicalContent } from '@/fields/defaultLexical'
+import { createLexicalContent, createLexicalWithMention } from '@/fields/defaultLexical'
 
 let payload: Payload
 
@@ -227,5 +227,24 @@ describe('Comments Collection (RichText, Threading, Mentions)', () => {
 
     expect(logs.totalDocs).toBeGreaterThanOrEqual(1)
     expect(logs.docs[0].action).toBe('comments.create')
+  })
+
+  it('automatically extracts mentions from richText Lexical mention nodes into mentions relation', async () => {
+    const comment = await payload.create({
+      collection: 'comments',
+      data: {
+        content: createLexicalWithMention('Hey ', devUser.id, 'Developer', ', please review!'),
+        task: sampleTaskId as number,
+        author: pmUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    expect(comment.id).toBeDefined()
+    const mentions = (comment.mentions || []).map((m: any) =>
+      typeof m === 'object' ? m.id : m
+    )
+    expect(mentions).toContain(devUser.id)
   })
 })

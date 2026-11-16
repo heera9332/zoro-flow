@@ -19,6 +19,7 @@
     "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts"
   },
   "dependencies": {
+    "@lexical/react": "0.50.0",
     "@payloadcms/db-postgres": "3.93.0",
     "@payloadcms/email-nodemailer": "3.93.0",
     "@payloadcms/next": "3.93.0",
@@ -27,6 +28,7 @@
     "cross-env": "^7.0.3",
     "dotenv": "16.4.7",
     "graphql": "^16.8.1",
+    "lexical": "0.50.0",
     "next": "16.4.1",
     "payload": "3.93.0",
     "react": "19.2.9",

@@ -20,11 +20,18 @@ const nextConfig: NextConfig = {
       '.js': ['.ts', '.tsx', '.js', '.jsx'],
       '.mjs': ['.mts', '.mjs'],
     }
+    webpackConfig.resolve.alias = {
+      ...webpackConfig.resolve.alias,
+      lexical: path.resolve(dirname, 'node_modules/lexical'),
+    }
 
     return webpackConfig
   },
   turbopack: {
     root: path.resolve(dirname),
+    resolveAlias: {
+      lexical: path.resolve(dirname, 'node_modules/lexical'),
+    },
   },
   allowedDevOrigins: ['127.0.0.1'],
 }

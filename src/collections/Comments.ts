@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { getRelationId, resolvePermission } from '../access/rbac'
-import { defaultLexical } from '../fields/defaultLexical'
+import { defaultLexical, extractMentionsFromLexical } from '../fields/defaultLexical'
 import { logAuditEvent } from '../services/auditService'
 
 export const Comments: CollectionConfig = {
@@ -94,6 +94,18 @@ export const Comments: CollectionConfig = {
                 data.project = getRelationId(parent.project)
               }
             }
+          }
+        }
+
+        // Auto-extract and sync mentions from richText content if present
+        if (data.content) {
+          const extractedMentions = extractMentionsFromLexical(data.content)
+          if (extractedMentions.length) {
+            const currentMentions = (data.mentions || [])
+              .map(getRelationId)
+              .filter((id: unknown): id is string | number => id !== undefined && id !== null)
+            const combined = Array.from(new Set([...currentMentions, ...extractedMentions]))
+            data.mentions = combined as any
           }
         }
 
