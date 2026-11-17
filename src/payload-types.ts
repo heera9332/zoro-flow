@@ -156,6 +156,298 @@ export interface User {
     avatar?: (number | null) | Media;
     phone?: string | null;
   };
+  accountAndSecurity?: {
+    /**
+     * Alerts when your account is logged into from a new device, IP, or location
+     */
+    loginAlerts?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Notifications whenever your password is changed or reset
+     */
+    passwordChanges?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Updates to multi-factor authentication, security questions, or active sessions
+     */
+    securityChanges?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Urgent security warnings regarding unusual account or network behavior
+     */
+    suspiciousActivity?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  projects?: {
+    /**
+     * When you are invited to join or collaborate on a project workspace
+     */
+    projectInvitations?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When members join, leave, or change roles within your projects
+     */
+    membershipChanges?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Status changes, roadmap milestones, and general project announcements
+     */
+    projectUpdates?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  issuesAndTasks?: {
+    /**
+     * When a task or issue is directly assigned to you
+     */
+    assignedToMe?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When you are mentioned in an issue title or description
+     */
+    mentionedMe?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When comments are posted on tasks you are involved with
+     */
+    commented?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When the status of a task changes (e.g., To Do, In Progress, Done)
+     */
+    statusChanged?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When the priority level of a task is raised, lowered, or updated
+     */
+    priorityChanged?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  commentsAndMentions?: {
+    /**
+     * When another user tags or mentions you directly using @name
+     */
+    mentions?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When someone replies directly to a comment you posted
+     */
+    replies?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When any comment is added to tasks or issues you created
+     */
+    commentsOnMyIssues?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  assignments?: {
+    /**
+     * When work or responsibilities are assigned to you
+     */
+    assigned?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When you are unassigned or removed from a task
+     */
+    unassigned?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When assignments are handed off to another team member or vice versa
+     */
+    reassigned?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  activityAndUpdates?: {
+    /**
+     * Progress and activity feeds for items on your watchlist
+     */
+    followingChanges?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  approvals?: {
+    /**
+     * When an item or task requires your review and approval
+     */
+    approvalRequests?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * When an approval request you submitted is finalized or rejected
+     */
+    approvalDecisions?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  deadlinesAndReminders?: {
+    /**
+     * Reminders on the day a task or milestone is due
+     */
+    dueDates?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Alerts when assigned tasks pass their due date without completion
+     */
+    overdueItems?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Proactive notices 24-48 hours before approaching deadlines
+     */
+    upcomingDeadlines?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  billingAndPayments?: {
+    /**
+     * Real-time notices on payment transactions and processing failures
+     */
+    paymentSuccessFailure?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Notices whenever a new billing invoice or receipt is issued
+     */
+    invoiceGenerated?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Notices regarding plan upgrades, tier changes, or renewals
+     */
+    subscriptionChanges?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  systemAndInfrastructure?: {
+    /**
+     * Alerts during operational incidents or service degradations
+     */
+    serviceIncidents?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Notices when major builds or platform releases are deployed
+     */
+    deployments?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Critical system diagnostics, quota warnings, and health checks
+     */
+    systemAlerts?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Scheduled maintenance windows and downtime announcements
+     */
+    maintenance?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  productUpdates?: {
+    /**
+     * Highlights of newly launched features and capabilities
+     */
+    newFeatures?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Official news and product roadmap announcements
+     */
+    productAnnouncements?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Changelog summaries and minor release improvements
+     */
+    releaseUpdates?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  marketing?: {
+    /**
+     * Special offers, discount opportunities, and seasonal promotions
+     */
+    promotions?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Monthly roundups, best practice guides, and community digests
+     */
+    newsletters?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+    /**
+     * Tailored recommendations, partner discounts, and add-on offers
+     */
+    productOffers?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
+  };
+  notificationPreferences?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -611,6 +903,277 @@ export interface UsersSelect<T extends boolean = true> {
         avatar?: T;
         phone?: T;
       };
+  accountAndSecurity?:
+    | T
+    | {
+        loginAlerts?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        passwordChanges?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        securityChanges?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        suspiciousActivity?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  projects?:
+    | T
+    | {
+        projectInvitations?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        membershipChanges?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        projectUpdates?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  issuesAndTasks?:
+    | T
+    | {
+        assignedToMe?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        mentionedMe?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        commented?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        statusChanged?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        priorityChanged?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  commentsAndMentions?:
+    | T
+    | {
+        mentions?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        replies?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        commentsOnMyIssues?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  assignments?:
+    | T
+    | {
+        assigned?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        unassigned?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        reassigned?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  activityAndUpdates?:
+    | T
+    | {
+        followingChanges?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  approvals?:
+    | T
+    | {
+        approvalRequests?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        approvalDecisions?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  deadlinesAndReminders?:
+    | T
+    | {
+        dueDates?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        overdueItems?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        upcomingDeadlines?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  billingAndPayments?:
+    | T
+    | {
+        paymentSuccessFailure?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        invoiceGenerated?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        subscriptionChanges?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  systemAndInfrastructure?:
+    | T
+    | {
+        serviceIncidents?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        deployments?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        systemAlerts?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        maintenance?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  productUpdates?:
+    | T
+    | {
+        newFeatures?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        productAnnouncements?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        releaseUpdates?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  marketing?:
+    | T
+    | {
+        promotions?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        newsletters?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        productOffers?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+      };
+  notificationPreferences?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

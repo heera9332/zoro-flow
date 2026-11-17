@@ -1,5 +1,81 @@
-import type { CollectionConfig, Where } from 'payload'
+import type { CollectionConfig, Field, Where } from 'payload'
 import { accessFor, hasPermission } from '../access/rbac'
+import {
+  NOTIFICATION_CATEGORIES,
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  deepMergePreferences,
+} from '../constants/notificationPreferences'
+
+export { DEFAULT_NOTIFICATION_PREFERENCES, deepMergePreferences }
+
+const createPreferenceItem = (
+  name: string,
+  label: string,
+  description?: string
+): Field => ({
+  type: 'group',
+  name,
+  label,
+  admin: description ? { description } : undefined,
+  fields: [
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'inApp',
+          label: 'In-App',
+          type: 'checkbox',
+          defaultValue: true,
+          admin: {
+            width: '50%',
+          },
+        },
+        {
+          name: 'email',
+          label: 'Email',
+          type: 'checkbox',
+          defaultValue: true,
+          admin: {
+            width: '50%',
+          },
+        },
+      ],
+    },
+  ],
+})
+
+const createCategoryCollapsible = (
+  name: string,
+  label: string,
+  description: string,
+  items: Array<{ key: string; label: string; description: string }>
+): Field => ({
+  type: 'collapsible',
+  label,
+  admin: {
+    initCollapsed: false,
+    description,
+  },
+  fields: [
+    {
+      type: 'group',
+      name,
+      label: false,
+      fields: items.map((item) =>
+        createPreferenceItem(item.key, item.label, item.description)
+      ),
+    },
+  ],
+})
+
+const notificationPreferenceFields: Field[] = NOTIFICATION_CATEGORIES.map((category) =>
+  createCategoryCollapsible(
+    category.key,
+    category.label,
+    category.description,
+    category.items
+  )
+)
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -9,6 +85,81 @@ export const Users: CollectionConfig = {
     defaultColumns: ['email', 'displayName', 'status', 'roles', 'createdAt'],
   },
   endpoints: [
+    {
+      path: '/notification-preferences',
+      method: 'get',
+      handler: async (req) => {
+        if (!req.user?.id) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        const user = await req.payload.findByID({
+          collection: 'users',
+          id: req.user.id,
+          depth: 0,
+          overrideAccess: true,
+          req,
+        })
+
+        const preferences = deepMergePreferences(
+          DEFAULT_NOTIFICATION_PREFERENCES,
+          user?.notificationPreferences
+        )
+
+        return Response.json({ preferences })
+      },
+    },
+    {
+      path: '/notification-preferences',
+      method: 'patch',
+      handler: async (req) => {
+        if (!req.user?.id) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        let body: any
+        try {
+          body = typeof req.json === 'function' ? await req.json() : (req as any).data || (req as any).body
+        } catch {
+          return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
+        }
+
+        if (!body || typeof body !== 'object') {
+          return Response.json({ error: 'Invalid preferences payload' }, { status: 400 })
+        }
+
+        const existingUser = await req.payload.findByID({
+          collection: 'users',
+          id: req.user.id,
+          depth: 0,
+          overrideAccess: true,
+          req,
+        })
+
+        const currentMerged = deepMergePreferences(
+          DEFAULT_NOTIFICATION_PREFERENCES,
+          existingUser?.notificationPreferences
+        )
+
+        const incomingPreferences = body.preferences || body
+        const updatedPreferences = deepMergePreferences(currentMerged, incomingPreferences)
+
+        const updatedUser = await req.payload.update({
+          collection: 'users',
+          id: req.user.id,
+          data: {
+            notificationPreferences: updatedPreferences,
+          },
+          overrideAccess: true,
+          req,
+        })
+
+        return Response.json({
+          success: true,
+          preferences: updatedUser.notificationPreferences,
+        })
+      },
+    },
     {
       path: '/mention-search',
       method: 'get',
@@ -92,7 +243,42 @@ export const Users: CollectionConfig = {
             }
           }
         }
+
+        // Synchronize incoming notificationPreferences object into individual category fields
+        if (data?.notificationPreferences && typeof data.notificationPreferences === 'object') {
+          for (const catKey of Object.keys(data.notificationPreferences)) {
+            data[catKey] = {
+              ...(data[catKey] || {}),
+              ...data.notificationPreferences[catKey],
+            }
+          }
+        }
+
         return data
+      },
+    ],
+    afterRead: [
+      ({ doc }) => {
+        if (doc) {
+          doc.notificationPreferences = deepMergePreferences(
+            DEFAULT_NOTIFICATION_PREFERENCES,
+            {
+              accountAndSecurity: doc.accountAndSecurity,
+              projects: doc.projects,
+              issuesAndTasks: doc.issuesAndTasks,
+              commentsAndMentions: doc.commentsAndMentions,
+              assignments: doc.assignments,
+              activityAndUpdates: doc.activityAndUpdates,
+              approvals: doc.approvals,
+              deadlinesAndReminders: doc.deadlinesAndReminders,
+              billingAndPayments: doc.billingAndPayments,
+              systemAndInfrastructure: doc.systemAndInfrastructure,
+              productUpdates: doc.productUpdates,
+              marketing: doc.marketing,
+            }
+          )
+        }
+        return doc
       },
     ],
   },
@@ -153,21 +339,46 @@ export const Users: CollectionConfig = {
       },
     },
     {
-      type: 'group',
-      name: 'profile',
-      fields: [
-        { name: 'firstName', type: 'text' },
-        { name: 'lastName', type: 'text' },
+      type: 'tabs',
+      tabs: [
         {
-          name: 'avatar',
-          type: 'upload',
-          relationTo: 'media',
+          label: 'Profile',
+          fields: [
+            {
+              type: 'group',
+              name: 'profile',
+              label: 'Profile',
+              fields: [
+                { name: 'firstName', type: 'text' },
+                { name: 'lastName', type: 'text' },
+                {
+                  name: 'avatar',
+                  type: 'upload',
+                  relationTo: 'media',
+                },
+                {
+                  name: 'phone',
+                  type: 'text',
+                },
+              ],
+            },
+          ],
         },
         {
-          name: 'phone',
-          type: 'text',
+          label: 'Notification Preferences',
+          description:
+            'Configure real-time In-App and Email notification delivery channels for system events.',
+          fields: notificationPreferenceFields,
         },
       ],
+    },
+    {
+      name: 'notificationPreferences',
+      type: 'json',
+      virtual: true,
+      admin: {
+        hidden: true,
+      },
     },
   ],
   timestamps: true,
