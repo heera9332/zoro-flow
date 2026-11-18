@@ -3,6 +3,7 @@ import config from '@/payload.config'
 import { describe, it, beforeAll, expect } from 'vitest'
 import { seedAll } from '@/seed/index'
 import { createLexicalContent, createLexicalWithMention } from '@/fields/defaultLexical'
+import { processAuditJobs } from '@/services/auditService'
 
 let payload: Payload
 
@@ -69,7 +70,7 @@ describe('Tasks Collection & Authorization', () => {
     const pmTasks = await payload.find({
       collection: 'tasks',
       user: pmUser,
-      limit: 100,
+      pagination: false,
       overrideAccess: false,
     })
 
@@ -326,6 +327,9 @@ describe('Tasks Collection & Authorization', () => {
       user: pmUser,
       overrideAccess: false,
     })
+
+    // Process queued asynchronous audit log jobs
+    await processAuditJobs(payload)
 
     const auditLogs = await payload.find({
       collection: 'audit-logs',

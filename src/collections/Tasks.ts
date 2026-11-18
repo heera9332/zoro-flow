@@ -172,6 +172,41 @@ export const Tasks: CollectionConfig = {
           },
         })
 
+        if (operation === 'update' && previousDoc) {
+          if (previousDoc.status !== doc.status) {
+            void logAuditEvent({
+              req,
+              action: 'tasks.status_change',
+              module: 'tasks',
+              resourceId: String(doc.id),
+              details: {
+                title: doc.title,
+                oldStatus: previousDoc.status,
+                newStatus: doc.status,
+              },
+            })
+          }
+
+          const currentAssigneeId = getRelationId(doc.assignee)
+          const prevAssigneeId = getRelationId(previousDoc.assignee)
+          if (
+            prevAssigneeId !== undefined &&
+            String(prevAssigneeId) !== String(currentAssigneeId)
+          ) {
+            void logAuditEvent({
+              req,
+              action: 'tasks.assigned',
+              module: 'tasks',
+              resourceId: String(doc.id),
+              details: {
+                title: doc.title,
+                oldAssignee: prevAssigneeId,
+                newAssignee: currentAssigneeId,
+              },
+            })
+          }
+        }
+
         // 2. In-App Notifications
         const currentAssignee = getRelationId(doc.assignee)
         const previousAssignee = previousDoc ? getRelationId(previousDoc.assignee) : undefined

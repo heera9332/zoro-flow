@@ -3,6 +3,7 @@ import config from '@/payload.config'
 import { describe, it, beforeAll, expect } from 'vitest'
 import { seedAll } from '@/seed/index'
 import { createLexicalContent, createLexicalWithMention } from '@/fields/defaultLexical'
+import { processAuditJobs } from '@/services/auditService'
 
 let payload: Payload
 
@@ -212,6 +213,9 @@ describe('Comments Collection (RichText, Threading, Mentions)', () => {
       user: pmUser,
       overrideAccess: false,
     })
+
+    // Process queued asynchronous audit log jobs
+    await processAuditJobs(payload)
 
     const logs = await payload.find({
       collection: 'audit-logs',

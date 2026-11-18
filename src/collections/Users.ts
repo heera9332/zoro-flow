@@ -1,5 +1,6 @@
 import type { CollectionConfig, Field, Where } from 'payload'
 import { accessFor, hasPermission } from '../access/rbac'
+import { logAuditEvent } from '../services/auditService'
 import {
   NOTIFICATION_CATEGORIES,
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -279,6 +280,49 @@ export const Users: CollectionConfig = {
           )
         }
         return doc
+      },
+    ],
+    afterChange: [
+      async ({ doc, req, operation, previousDoc }) => {
+        void logAuditEvent({
+          req,
+          action: `users.${operation}`,
+          module: 'users',
+          resourceId: String(doc.id),
+          details: {
+            email: doc.email,
+            displayName: doc.displayName,
+            status: doc.status,
+          },
+        })
+
+        if (operation === 'update' && previousDoc && previousDoc.status !== doc.status) {
+          void logAuditEvent({
+            req,
+            action: 'users.status_change',
+            module: 'users',
+            resourceId: String(doc.id),
+            details: {
+              email: doc.email,
+              oldStatus: previousDoc.status,
+              newStatus: doc.status,
+            },
+          })
+        }
+      },
+    ],
+    afterDelete: [
+      async ({ doc, req }) => {
+        void logAuditEvent({
+          req,
+          action: 'users.delete',
+          module: 'users',
+          resourceId: String(doc.id),
+          details: {
+            email: doc.email,
+            displayName: doc.displayName,
+          },
+        })
       },
     ],
   },

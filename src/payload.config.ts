@@ -20,6 +20,7 @@ import { Notifications } from './collections/Notifications'
 import { NotificationTemplateCategories } from './collections/NotificationTemplateCategories'
 import { NotificationTemplates } from './collections/NotificationTemplates'
 import { defaultLexical } from './fields/defaultLexical'
+import { logAuditTask } from './jobs/logAuditTask'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -76,6 +77,21 @@ export default buildConfig({
       connectionString: process.env.DATABASE_URL || '',
     },
   }),
+  jobs: {
+    tasks: [logAuditTask],
+    autoRun: [
+      {
+        queue: 'audit-logs',
+        // Run every minute
+        cron: '* * * * *',
+      },
+      {
+        queue: 'default',
+        // Run every minute
+        cron: '* * * * *',
+      },
+    ],
+  },
   sharp,
   plugins: [],
 })

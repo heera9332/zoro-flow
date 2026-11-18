@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { getRelationId, resolvePermission } from '../access/rbac'
 import { logAuditEvent } from '../services/auditService'
+import { isAdmin } from '@/access/user'
 
 export const Notifications: CollectionConfig = {
   slug: 'notifications',
@@ -12,6 +13,9 @@ export const Notifications: CollectionConfig = {
   access: {
     // Users can only view their own notifications
     read: ({ req }) => {
+      // admin can view all notifications, so we don't restrict access for them
+      if (isAdmin(req.user)) return true
+
       if (!req.user?.id) return false
       return {
         recipient: {
@@ -56,10 +60,7 @@ export const Notifications: CollectionConfig = {
         const count = await req.payload.count({
           collection: 'notifications',
           where: {
-            and: [
-              { recipient: { equals: req.user.id } },
-              { read: { equals: false } },
-            ],
+            and: [{ recipient: { equals: req.user.id } }, { read: { equals: false } }],
           },
           overrideAccess: true,
         })
@@ -79,10 +80,7 @@ export const Notifications: CollectionConfig = {
         const unreadDocs = await req.payload.find({
           collection: 'notifications',
           where: {
-            and: [
-              { recipient: { equals: req.user.id } },
-              { read: { equals: false } },
-            ],
+            and: [{ recipient: { equals: req.user.id } }, { read: { equals: false } }],
           },
           depth: 0,
           limit: 500,

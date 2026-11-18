@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { accessFor } from '../access/rbac'
+import { logAuditEvent } from '../services/auditService'
 
 export const Roles: CollectionConfig = {
   slug: 'roles',
@@ -38,6 +39,35 @@ export const Roles: CollectionConfig = {
           }
         }
         return data
+      },
+    ],
+    afterChange: [
+      async ({ doc, req, operation }) => {
+        void logAuditEvent({
+          req,
+          action: `roles.${operation}`,
+          module: 'roles',
+          resourceId: String(doc.id),
+          details: {
+            name: doc.name,
+            slug: doc.slug,
+            isSystem: doc.isSystem,
+          },
+        })
+      },
+    ],
+    afterDelete: [
+      async ({ doc, req }) => {
+        void logAuditEvent({
+          req,
+          action: 'roles.delete',
+          module: 'roles',
+          resourceId: String(doc.id),
+          details: {
+            name: doc.name,
+            slug: doc.slug,
+          },
+        })
       },
     ],
   },
