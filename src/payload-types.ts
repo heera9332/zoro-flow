@@ -76,6 +76,8 @@ export interface Config {
     tasks: Task;
     comments: Comment;
     notifications: Notification;
+    'notification-template-categories': NotificationTemplateCategory;
+    'notification-templates': NotificationTemplate;
     'audit-logs': AuditLog;
     media: Media;
     'payload-kv': PayloadKv;
@@ -98,6 +100,8 @@ export interface Config {
     tasks: TasksSelect<false> | TasksSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
+    'notification-template-categories': NotificationTemplateCategoriesSelect<false> | NotificationTemplateCategoriesSelect<true>;
+    'notification-templates': NotificationTemplatesSelect<false> | NotificationTemplatesSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -746,8 +750,147 @@ export interface Notification {
   task?: (number | null) | Task;
   project?: (number | null) | Project;
   comment?: (number | null) | Comment;
+  /**
+   * Category for grouping and filtering notifications
+   */
+  category?: (number | null) | NotificationTemplateCategory;
+  /**
+   * Template used to format this notification
+   */
+  template?: (number | null) | NotificationTemplate;
   read: boolean;
   readAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notification-template-categories".
+ */
+export interface NotificationTemplateCategory {
+  id: number;
+  /**
+   * Display name of the category (e.g. Issues & Tasks, Projects). Can be renamed as needed.
+   */
+  name: string;
+  /**
+   * Read-only programmatic key (e.g., issuesAndTasks, accountAndSecurity)
+   */
+  key: string;
+  /**
+   * Unique URL-friendly slug identifier (e.g., issues-tasks, account-security)
+   */
+  slug: string;
+  /**
+   * Summary of the notifications and templates contained in this category
+   */
+  description?: string | null;
+  /**
+   * Whether this category represents user-customizable preferences or critical system alerts
+   */
+  type: 'preference' | 'system';
+  /**
+   * Icon identifier (e.g., Shield, CheckSquare, Server, Folder, MessageSquare)
+   */
+  icon?: string | null;
+  /**
+   * Display order in preferences and UI listings
+   */
+  order?: number | null;
+  /**
+   * Supported delivery channels for templates in this category
+   */
+  channels?: ('inApp' | 'email')[] | null;
+  subcategories?:
+    | {
+        name: string;
+        key: string;
+        description?: string | null;
+        defaultInApp?: boolean | null;
+        defaultEmail?: boolean | null;
+        isSystem?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * System categories cannot be deleted or have their slugs changed
+   */
+  isSystem?: boolean | null;
+  status: 'active' | 'inactive';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notification-templates".
+ */
+export interface NotificationTemplate {
+  id: number;
+  /**
+   * Template name (e.g. Task Assigned, Password Reset Request). Can be renamed as needed.
+   */
+  name: string;
+  /**
+   * Read-only programmatic key matching system events (e.g. auth_password_reset, task_assigned)
+   */
+  key: string;
+  /**
+   * Unique URL-friendly slug identifier (e.g., auth-password-reset, task-assigned)
+   */
+  slug: string;
+  /**
+   * Notification template category this template belongs to
+   */
+  category: number | NotificationTemplateCategory;
+  /**
+   * Whether this template relates to user-customizable preferences or critical system alerts
+   */
+  type: 'preference' | 'system';
+  /**
+   * Supported delivery channels for this template
+   */
+  channels?: ('inApp' | 'email')[] | null;
+  /**
+   * Available hardcoded placeholders for this template. Copy and insert {{tag}} into the subject, in-app message, or email body below.
+   */
+  availablePlaceholders?: string | null;
+  /**
+   * Template subject/title with placeholder tags, e.g. "Assigned to task: {{taskTitle}}"
+   */
+  subject: string;
+  /**
+   * In-app notification message with placeholder tags, e.g. "{{actorName}} assigned you to {{taskTitle}}"
+   */
+  inAppMessage?: string | null;
+  /**
+   * Email notification body with placeholder tags, e.g. "Hello {{recipientName}}, you were assigned..."
+   */
+  emailBody?: string | null;
+  /**
+   * Hardcoded placeholder variables supported for this template (read-only)
+   */
+  variables?:
+    | {
+        /**
+         * Placeholder variable name, used as {{name}}
+         */
+        name: string;
+        /**
+         * Description of what this variable provides
+         */
+        description?: string | null;
+        /**
+         * Sample preview value
+         */
+        sampleValue?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * System templates cannot be deleted or have their slugs changed
+   */
+  isSystem?: boolean | null;
+  status: 'active' | 'inactive';
   updatedAt: string;
   createdAt: string;
 }
@@ -834,6 +977,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'notifications';
         value: number | Notification;
+      } | null)
+    | ({
+        relationTo: 'notification-template-categories';
+        value: number | NotificationTemplateCategory;
+      } | null)
+    | ({
+        relationTo: 'notification-templates';
+        value: number | NotificationTemplate;
       } | null)
     | ({
         relationTo: 'audit-logs';
@@ -1331,8 +1482,67 @@ export interface NotificationsSelect<T extends boolean = true> {
   task?: T;
   project?: T;
   comment?: T;
+  category?: T;
+  template?: T;
   read?: T;
   readAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notification-template-categories_select".
+ */
+export interface NotificationTemplateCategoriesSelect<T extends boolean = true> {
+  name?: T;
+  key?: T;
+  slug?: T;
+  description?: T;
+  type?: T;
+  icon?: T;
+  order?: T;
+  channels?: T;
+  subcategories?:
+    | T
+    | {
+        name?: T;
+        key?: T;
+        description?: T;
+        defaultInApp?: T;
+        defaultEmail?: T;
+        isSystem?: T;
+        id?: T;
+      };
+  isSystem?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notification-templates_select".
+ */
+export interface NotificationTemplatesSelect<T extends boolean = true> {
+  name?: T;
+  key?: T;
+  slug?: T;
+  category?: T;
+  type?: T;
+  channels?: T;
+  availablePlaceholders?: T;
+  subject?: T;
+  inAppMessage?: T;
+  emailBody?: T;
+  variables?:
+    | T
+    | {
+        name?: T;
+        description?: T;
+        sampleValue?: T;
+        id?: T;
+      };
+  isSystem?: T;
+  status?: T;
   updatedAt?: T;
   createdAt?: T;
 }

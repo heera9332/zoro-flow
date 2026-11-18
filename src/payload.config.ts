@@ -17,6 +17,8 @@ import { Projects } from './collections/Projects'
 import { Tasks } from './collections/Tasks'
 import { Comments } from './collections/Comments'
 import { Notifications } from './collections/Notifications'
+import { NotificationTemplateCategories } from './collections/NotificationTemplateCategories'
+import { NotificationTemplates } from './collections/NotificationTemplates'
 import { defaultLexical } from './fields/defaultLexical'
 
 const filename = fileURLToPath(import.meta.url)
@@ -43,6 +45,8 @@ export default buildConfig({
     Tasks,
     Comments,
     Notifications,
+    NotificationTemplateCategories,
+    NotificationTemplates,
     AuditLogs,
     Media,
   ],

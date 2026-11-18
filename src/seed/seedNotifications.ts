@@ -4,7 +4,9 @@ export async function seedNotifications(
   payload: Payload,
   userDocs: Record<string, string | number>,
   taskDocs: Record<string, string | number>,
-  commentDocs: Record<string, string | number>
+  commentDocs: Record<string, string | number>,
+  categoryDocs?: Record<string, string | number>,
+  templateDocs?: Record<string, string | number>
 ): Promise<Record<string, string | number>> {
   const notificationDocs: Record<string, string | number> = {}
 
@@ -12,6 +14,11 @@ export async function seedNotifications(
   const devId = userDocs['dev@zoroflow.com']
   const taskCoreId = taskDocs['implement-tasks-collection']
   const commentRootId = commentDocs['task-comment-root']
+  const issuesTasksCatId = categoryDocs?.['issues-tasks'] || categoryDocs?.['issuesAndTasks']
+  const commentsMentionsCatId = categoryDocs?.['comments-mentions'] || categoryDocs?.['commentsAndMentions']
+  const taskAssignedTemplateId = templateDocs?.['task_assigned'] || templateDocs?.['task-assigned']
+  const mentionTemplateId = templateDocs?.['mention'] || templateDocs?.['user-mentioned']
+  const commentReplyTemplateId = templateDocs?.['comment_reply'] || templateDocs?.['comment-reply']
 
   if (!devId || !pmId) {
     return notificationDocs
@@ -24,6 +31,8 @@ export async function seedNotifications(
       recipient: devId as any,
       sender: pmId as any,
       type: 'task_assigned',
+      category: issuesTasksCatId ? (issuesTasksCatId as any) : undefined,
+      template: taskAssignedTemplateId ? (taskAssignedTemplateId as any) : undefined,
       title: 'You were assigned to task: "Implement Tasks collection and scoped access control"',
       message: 'Status: in-progress | Priority: urgent',
       link: taskCoreId ? `/admin/collections/tasks/${taskCoreId}` : undefined,
@@ -41,6 +50,8 @@ export async function seedNotifications(
       recipient: devId as any,
       sender: pmId as any,
       type: 'mention',
+      category: commentsMentionsCatId ? (commentsMentionsCatId as any) : undefined,
+      template: mentionTemplateId ? (mentionTemplateId as any) : undefined,
       title: 'You were mentioned in a comment',
       message: 'Hey @dev, please ensure the Comments collection supports threaded replies and user mentions.',
       link: taskCoreId ? `/admin/collections/tasks/${taskCoreId}` : undefined,
@@ -59,6 +70,8 @@ export async function seedNotifications(
       recipient: pmId as any,
       sender: devId as any,
       type: 'comment_reply',
+      category: commentsMentionsCatId ? (commentsMentionsCatId as any) : undefined,
+      template: commentReplyTemplateId ? (commentReplyTemplateId as any) : undefined,
       title: 'New reply to your comment',
       message: 'Understood @pm! Working on the minimal Lexical rich text editor integration and threaded comments right now.',
       link: taskCoreId ? `/admin/collections/tasks/${taskCoreId}` : undefined,

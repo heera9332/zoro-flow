@@ -166,6 +166,22 @@ export type CreateNotificationOptions = {
   taskId?: string | number | null
   projectId?: string | number | null
   commentId?: string | number | null
+  categoryId?: string | number | null
+  templateId?: string | number | null
+}
+
+/**
+ * Interpolates dynamic variables into notification templates using {{variableName}} syntax.
+ */
+export function renderNotificationTemplate(
+  template: string,
+  variables: Record<string, string | number | boolean | null | undefined>
+): string {
+  if (!template) return ''
+  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
+    const val = variables[key]
+    return val !== undefined && val !== null ? String(val) : ''
+  })
 }
 
 /**
@@ -232,6 +248,8 @@ export async function createNotification(
         task: options.taskId ? (getRelationId(options.taskId) as any) : undefined,
         project: options.projectId ? (getRelationId(options.projectId) as any) : undefined,
         comment: options.commentId ? (getRelationId(options.commentId) as any) : undefined,
+        category: options.categoryId ? (getRelationId(options.categoryId) as any) : undefined,
+        template: options.templateId ? (getRelationId(options.templateId) as any) : undefined,
         read: false,
       },
       overrideAccess: true, // System-level creation

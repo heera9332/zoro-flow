@@ -244,6 +244,26 @@ export const Notifications: CollectionConfig = {
       },
     },
     {
+      name: 'category',
+      type: 'relationship',
+      relationTo: 'notification-template-categories',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Category for grouping and filtering notifications',
+      },
+    },
+    {
+      name: 'template',
+      type: 'relationship',
+      relationTo: 'notification-templates',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Template used to format this notification',
+      },
+    },
+    {
       name: 'read',
       type: 'checkbox',
       defaultValue: false,
