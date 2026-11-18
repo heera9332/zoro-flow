@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { getRelationId, resolvePermission } from '../access/rbac'
 import { logAuditEvent } from '../services/auditService'
-import { isAdmin } from '@/access/user'
+import { isAdmin, isSuperAdmin } from '@/access/user'
 
 export const Notifications: CollectionConfig = {
   slug: 'notifications',
@@ -11,12 +11,11 @@ export const Notifications: CollectionConfig = {
     defaultColumns: ['title', 'type', 'recipient', 'read', 'createdAt'],
   },
   access: {
-    // Users can only view their own notifications
-    read: ({ req }) => {
-      // admin can view all notifications, so we don't restrict access for them
-      if (isAdmin(req.user)) return true
-
+    // Users can only view their own notifications; Super Admin can view all
+    read: async ({ req }) => {
       if (!req.user?.id) return false
+      if (await isSuperAdmin(req)) return true
+
       return {
         recipient: {
           equals: req.user.id,
@@ -26,21 +25,24 @@ export const Notifications: CollectionConfig = {
     // Direct API creation is restricted to administrators or internal server hooks
     create: async ({ req }) => {
       if (!req.user?.id) return false
+      if (await isSuperAdmin(req)) return true
       const adminScope = await resolvePermission(req, 'settings.update')
       return adminScope === 'all'
     },
-    // Users can only update their own notifications (e.g. mark as read)
-    update: ({ req }) => {
+    // Users can only update their own notifications; Super Admin can update any
+    update: async ({ req }) => {
       if (!req.user?.id) return false
+      if (await isSuperAdmin(req)) return true
       return {
         recipient: {
           equals: req.user.id,
         },
       }
     },
-    // Users can dismiss/delete their own notifications
-    delete: ({ req }) => {
+    // Users can dismiss/delete their own notifications; Super Admin can delete any
+    delete: async ({ req }) => {
       if (!req.user?.id) return false
+      if (await isSuperAdmin(req)) return true
       return {
         recipient: {
           equals: req.user.id,

@@ -526,4 +526,56 @@ describe('In-App Notifications System', () => {
       })
     ).rejects.toThrow()
   })
+
+  it('allows Super Admin to view all notifications across all recipients without overrideAccess', async () => {
+    const adminView = await payload.find({
+      collection: 'notifications',
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    expect(adminView.totalDocs).toBeGreaterThanOrEqual(2)
+
+    const recipients = adminView.docs.map((n) =>
+      typeof n.recipient === 'object' ? (n.recipient as any)?.id : n.recipient
+    )
+
+    expect(recipients).toContain(devUser.id)
+    expect(recipients).toContain(pmUser.id)
+  })
+
+  it('allows Super Admin to update and delete any notification without overrideAccess', async () => {
+    // 1. Create a notification for devUser
+    const notif = await payload.create({
+      collection: 'notifications',
+      data: {
+        title: 'Super Admin Manage Test',
+        type: 'system',
+        recipient: devUser.id,
+        read: false,
+      },
+      overrideAccess: true,
+    })
+
+    // 2. Super Admin updates it
+    const updated = await payload.update({
+      collection: 'notifications',
+      id: notif.id,
+      data: {
+        read: true,
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+    expect(updated.read).toBe(true)
+
+    // 3. Super Admin deletes it
+    const deleted = await payload.delete({
+      collection: 'notifications',
+      id: notif.id,
+      user: adminUser,
+      overrideAccess: false,
+    })
+    expect(deleted.id).toBe(notif.id)
+  })
 })
