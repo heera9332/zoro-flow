@@ -4,6 +4,8 @@ import config from '../payload.config'
 import { seedPermissions } from './seedPermissions'
 import { seedTeams } from './seedTeams'
 import { seedUsers } from './seedUsers'
+import { seedCategories } from './seedCategories'
+import { seedTags } from './seedTags'
 import { seedProjects } from './seedProjects'
 import { seedTasks } from './seedTasks'
 import { seedComments } from './seedComments'
@@ -15,10 +17,12 @@ export async function seedAll(payload: Payload): Promise<{
   roles: Record<string, string | number>
   teams: Record<string, string | number>
   users: Record<string, string | number>
+  categories: Record<string, string | number>
+  tags: Record<string, string | number>
   projects: Record<string, string | number>
   tasks: Record<string, string | number>
   comments: Record<string, string | number>
-  categories: Record<string, string | number>
+  notificationCategories: Record<string, string | number>
   templates: Record<string, string | number>
   notifications: Record<string, string | number>
 }> {
@@ -39,44 +43,54 @@ export async function seedAll(payload: Payload): Promise<{
   const userDocs = await seedUsers(payload, roleDocs, teamDocs)
   payload.logger.info(`✓ Seeded ${Object.keys(userDocs).length} initial users.`)
 
-  // 4. Seed Projects
+  // 4. Seed Categories
+  payload.logger.info('Seeding workspace categories...')
+  const categoryDocs = await seedCategories(payload)
+  payload.logger.info(`✓ Seeded ${Object.keys(categoryDocs).length} categories.`)
+
+  // 5. Seed Tags
+  payload.logger.info('Seeding workspace tags...')
+  const tagDocs = await seedTags(payload)
+  payload.logger.info(`✓ Seeded ${Object.keys(tagDocs).length} tags.`)
+
+  // 6. Seed Projects
   payload.logger.info('Seeding default projects...')
-  const projectDocs = await seedProjects(payload, teamDocs, userDocs)
+  const projectDocs = await seedProjects(payload, teamDocs, userDocs, categoryDocs, tagDocs)
   payload.logger.info(`✓ Seeded ${Object.keys(projectDocs).length} sample projects.`)
 
-  // 5. Seed Tasks
+  // 7. Seed Tasks
   payload.logger.info('Seeding default tasks...')
-  const taskDocs = await seedTasks(payload, teamDocs, userDocs, projectDocs)
+  const taskDocs = await seedTasks(payload, teamDocs, userDocs, projectDocs, categoryDocs, tagDocs)
   payload.logger.info(`✓ Seeded ${Object.keys(taskDocs).length} sample tasks.`)
 
-  // 6. Seed Comments
+  // 8. Seed Comments
   payload.logger.info('Seeding default comments...')
   const commentDocs = await seedComments(payload, userDocs, projectDocs, taskDocs)
   payload.logger.info(`✓ Seeded ${Object.keys(commentDocs).length} sample comments.`)
 
-  // 7. Seed Notification Template Categories (Preference and System Categories)
+  // 9. Seed Notification Template Categories (Preference and System Categories)
   payload.logger.info('Seeding notification template categories...')
-  const categoryDocs = await seedNotificationTemplateCategories(payload)
-  payload.logger.info(`✓ Seeded ${Object.keys(categoryDocs).length} notification template categories.`)
+  const notifCategoryDocs = await seedNotificationTemplateCategories(payload)
+  payload.logger.info(`✓ Seeded ${Object.keys(notifCategoryDocs).length} notification template categories.`)
 
-  // 8. Seed Notification Templates with Placeholders
+  // 10. Seed Notification Templates with Placeholders
   payload.logger.info('Seeding notification templates with placeholders...')
-  const templateDocs = await seedNotificationTemplates(payload, categoryDocs)
+  const templateDocs = await seedNotificationTemplates(payload, notifCategoryDocs)
   payload.logger.info(`✓ Seeded ${Object.keys(templateDocs).length} notification templates.`)
 
-  // 9. Seed Notifications
+  // 11. Seed Notifications
   payload.logger.info('Seeding default notifications...')
   const notificationDocs = await seedNotifications(
     payload,
     userDocs,
     taskDocs,
     commentDocs,
-    categoryDocs,
+    notifCategoryDocs,
     templateDocs
   )
   payload.logger.info(`✓ Seeded ${Object.keys(notificationDocs).length} sample notifications.`)
 
-  // 10. Record Audit Log
+  // 12. Record Audit Log
   const adminId = userDocs['admin@zoroflow.com']
   await payload.create({
     collection: 'audit-logs',
@@ -89,10 +103,12 @@ export async function seedAll(payload: Payload): Promise<{
         roles: Object.keys(roleDocs),
         teams: Object.keys(teamDocs),
         users: Object.keys(userDocs),
+        categories: Object.keys(categoryDocs),
+        tags: Object.keys(tagDocs),
         projects: Object.keys(projectDocs),
         tasks: Object.keys(taskDocs),
         comments: Object.keys(commentDocs),
-        categories: Object.keys(categoryDocs),
+        notificationCategories: Object.keys(notifCategoryDocs),
         templates: Object.keys(templateDocs),
         notifications: Object.keys(notificationDocs),
         timestamp: new Date().toISOString(),
@@ -109,10 +125,12 @@ export async function seedAll(payload: Payload): Promise<{
     roles: roleDocs,
     teams: teamDocs,
     users: userDocs,
+    categories: categoryDocs,
+    tags: tagDocs,
     projects: projectDocs,
     tasks: taskDocs,
     comments: commentDocs,
-    categories: categoryDocs,
+    notificationCategories: notifCategoryDocs,
     templates: templateDocs,
     notifications: notificationDocs,
   }

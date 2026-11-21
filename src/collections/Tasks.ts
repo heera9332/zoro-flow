@@ -10,7 +10,7 @@ export const Tasks: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     group: 'Workspace',
-    defaultColumns: ['title', 'status', 'priority', 'assignee', 'project', 'dueDate'],
+    defaultColumns: ['title', 'status', 'priority', 'assignee', 'project', 'category', 'dueDate'],
   },
   access: {
     read: accessFor('tasks.view', 'tasks'),
@@ -165,6 +165,7 @@ export const Tasks: CollectionConfig = {
             title: doc.title,
             status: doc.status,
             priority: doc.priority,
+            category: getRelationId(doc.category),
             assignee: getRelationId(doc.assignee),
             project: getRelationId(doc.project),
             team: getRelationId(doc.team),
@@ -339,6 +340,16 @@ export const Tasks: CollectionConfig = {
       },
     },
     {
+      name: 'category',
+      type: 'relationship',
+      relationTo: 'categories',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Task category',
+      },
+    },
+    {
       name: 'status',
       type: 'select',
       defaultValue: 'todo',
@@ -468,9 +479,12 @@ export const Tasks: CollectionConfig = {
     },
     {
       name: 'tags',
-      type: 'text',
+      type: 'relationship',
+      relationTo: 'tags',
       hasMany: true,
+      index: true,
       admin: {
+        position: 'sidebar',
         description: 'Task tags / labels',
       },
     },

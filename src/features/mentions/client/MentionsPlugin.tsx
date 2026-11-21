@@ -108,7 +108,6 @@ export function MentionsPlugin(): React.ReactElement | null {
   // 2. Debounced search effect when user types after '@'
   useEffect(() => {
     if (queryString === null) {
-      setIsLoading(false)
       return
     }
 
@@ -116,15 +115,12 @@ export function MentionsPlugin(): React.ReactElement | null {
 
     // If query is empty, no server search needed (initialUsers covers it)
     if (!trimmed) {
-      setSearchResults([])
-      setIsLoading(false)
       return
     }
 
-    setIsLoading(true)
-
     // Debounce 250ms
     const timer = setTimeout(() => {
+      setIsLoading(true)
       abortControllerRef.current?.abort()
       const controller = new AbortController()
       abortControllerRef.current = controller
@@ -143,6 +139,7 @@ export function MentionsPlugin(): React.ReactElement | null {
 
     return () => {
       clearTimeout(timer)
+      abortControllerRef.current?.abort()
     }
   }, [queryString])
 
@@ -157,8 +154,10 @@ export function MentionsPlugin(): React.ReactElement | null {
     const pool = new Map<string | number, UserRecord>()
 
     // Priority 1: Add server search results
-    for (const u of searchResults) {
-      pool.set(u.id, u)
+    if (q) {
+      for (const u of searchResults) {
+        pool.set(u.id, u)
+      }
     }
 
     // Priority 2: Add locally matched initial users (zero-latency feedback)

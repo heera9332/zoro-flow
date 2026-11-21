@@ -48,6 +48,14 @@ export const permissionRegistry: ModulePermissions[] = [
     module: 'teams',
     actions: ['view', 'create', 'update', 'delete'],
   },
+  {
+    module: 'categories',
+    actions: ['view', 'create', 'update', 'delete'],
+  },
+  {
+    module: 'tags',
+    actions: ['view', 'create', 'update', 'delete'],
+  },
 ]
 
 export interface RegisteredPermission {

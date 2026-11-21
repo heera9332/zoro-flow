@@ -74,6 +74,8 @@ export interface Config {
     teams: Team;
     projects: Project;
     tasks: Task;
+    categories: Category;
+    tags: Tag;
     comments: Comment;
     notifications: Notification;
     'notification-template-categories': NotificationTemplateCategory;
@@ -99,6 +101,8 @@ export interface Config {
     teams: TeamsSelect<false> | TeamsSelect<true>;
     projects: ProjectsSelect<false> | ProjectsSelect<true>;
     tasks: TasksSelect<false> | TasksSelect<true>;
+    categories: CategoriesSelect<false> | CategoriesSelect<true>;
+    tags: TagsSelect<false> | TagsSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'notification-template-categories': NotificationTemplateCategoriesSelect<false> | NotificationTemplateCategoriesSelect<true>;
@@ -589,6 +593,10 @@ export interface Project {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Primary project category
+   */
+  category?: (number | null) | Category;
   owner: number | User;
   team?: (number | null) | Team;
   members?: (number | User)[] | null;
@@ -606,9 +614,55 @@ export interface Project {
    */
   progress?: number | null;
   /**
-   * Project categorization tags
+   * Project tags / labels
    */
-  tags?: string[] | null;
+  tags?: (number | Tag)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories".
+ */
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  /**
+   * Brief description of what belongs in this category
+   */
+  description?: string | null;
+  /**
+   * Hex color badge code (e.g. #3B82F6)
+   */
+  color?: string | null;
+  /**
+   * Scope where this category can be selected
+   */
+  applicableTo: 'all' | 'projects' | 'tasks';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags".
+ */
+export interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+  /**
+   * Tag summary or usage guideline
+   */
+  description?: string | null;
+  /**
+   * Hex color badge code (e.g. #10B981)
+   */
+  color?: string | null;
+  /**
+   * Scope where this tag can be selected
+   */
+  applicableTo: 'all' | 'projects' | 'tasks';
   updatedAt: string;
   createdAt: string;
 }
@@ -643,6 +697,10 @@ export interface Task {
    * Parent task if this is a subtask
    */
   parentTask?: (number | null) | Task;
+  /**
+   * Task category
+   */
+  category?: (number | null) | Category;
   status: 'todo' | 'in-progress' | 'review' | 'completed' | 'cancelled';
   priority: 'low' | 'medium' | 'high' | 'urgent';
   assignee?: (number | null) | User;
@@ -666,7 +724,7 @@ export interface Task {
   /**
    * Task tags / labels
    */
-  tags?: string[] | null;
+  tags?: (number | Tag)[] | null;
   /**
    * Task file attachments
    */
@@ -1069,6 +1127,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'tasks';
         value: number | Task;
+      } | null)
+    | ({
+        relationTo: 'categories';
+        value: number | Category;
+      } | null)
+    | ({
+        relationTo: 'tags';
+        value: number | Tag;
       } | null)
     | ({
         relationTo: 'comments';
@@ -1504,6 +1570,7 @@ export interface ProjectsSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
   description?: T;
+  category?: T;
   owner?: T;
   team?: T;
   members?: T;
@@ -1528,6 +1595,7 @@ export interface TasksSelect<T extends boolean = true> {
   description?: T;
   project?: T;
   parentTask?: T;
+  category?: T;
   status?: T;
   priority?: T;
   assignee?: T;
@@ -1550,6 +1618,32 @@ export interface TasksSelect<T extends boolean = true> {
         note?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories_select".
+ */
+export interface CategoriesSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  description?: T;
+  color?: T;
+  applicableTo?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags_select".
+ */
+export interface TagsSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  description?: T;
+  color?: T;
+  applicableTo?: T;
   updatedAt?: T;
   createdAt?: T;
 }

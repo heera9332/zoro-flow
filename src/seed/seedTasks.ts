@@ -14,7 +14,8 @@ export interface SeedTaskDefinition {
   creatorEmail: string
   estimatedHours?: number
   loggedHours?: number
-  tags: string[]
+  categorySlug?: string
+  tagSlugs: string[]
   dueDateOffsetDays?: number
 }
 
@@ -31,7 +32,8 @@ export const defaultTasks: SeedTaskDefinition[] = [
     creatorEmail: 'pm@zoroflow.com',
     estimatedHours: 16,
     loggedHours: 16,
-    tags: ['rbac', 'security', 'backend'],
+    categorySlug: 'engineering',
+    tagSlugs: ['rbac', 'security', 'backend'],
     dueDateOffsetDays: -2,
   },
   {
@@ -46,7 +48,8 @@ export const defaultTasks: SeedTaskDefinition[] = [
     creatorEmail: 'pm@zoroflow.com',
     estimatedHours: 8,
     loggedHours: 4,
-    tags: ['tasks', 'backend', 'phase3'],
+    categorySlug: 'feature',
+    tagSlugs: ['tasks', 'backend', 'phase3'],
     dueDateOffsetDays: 3,
   },
   {
@@ -62,7 +65,8 @@ export const defaultTasks: SeedTaskDefinition[] = [
     creatorEmail: 'pm@zoroflow.com',
     estimatedHours: 6,
     loggedHours: 0,
-    tags: ['kanban', 'ui', 'frontend'],
+    categorySlug: 'product-design',
+    tagSlugs: ['kanban', 'frontend'],
     dueDateOffsetDays: 7,
   },
   {
@@ -77,7 +81,8 @@ export const defaultTasks: SeedTaskDefinition[] = [
     creatorEmail: 'pm@zoroflow.com',
     estimatedHours: 12,
     loggedHours: 6,
-    tags: ['ux', 'research', 'onboarding'],
+    categorySlug: 'product-design',
+    tagSlugs: ['research', 'onboarding'],
     dueDateOffsetDays: 5,
   },
   {
@@ -92,7 +97,8 @@ export const defaultTasks: SeedTaskDefinition[] = [
     creatorEmail: 'sales@zoroflow.com',
     estimatedHours: 10,
     loggedHours: 5,
-    tags: ['sales', 'outreach', 'email'],
+    categorySlug: 'marketing-sales',
+    tagSlugs: ['sales', 'outreach', 'email'],
     dueDateOffsetDays: 4,
   },
 ]
@@ -101,7 +107,9 @@ export async function seedTasks(
   payload: Payload,
   teamDocs: Record<string, string | number>,
   userDocs: Record<string, string | number>,
-  projectDocs: Record<string, string | number>
+  projectDocs: Record<string, string | number>,
+  categoryDocs?: Record<string, string | number>,
+  tagDocs?: Record<string, string | number>,
 ): Promise<Record<string, string | number>> {
   const taskDocs: Record<string, string | number> = {}
 
@@ -111,6 +119,12 @@ export async function seedTasks(
     const assigneeId = item.assigneeEmail ? userDocs[item.assigneeEmail] : undefined
     const projectId = projectDocs[item.projectSlug]
     const parentTaskId = item.parentTaskSlug ? taskDocs[item.parentTaskSlug] : undefined
+    const categoryId = item.categorySlug && categoryDocs ? categoryDocs[item.categorySlug] : undefined
+    const tagIds = item.tagSlugs && tagDocs
+      ? item.tagSlugs
+          .map((slug) => tagDocs[slug])
+          .filter((id): id is string | number => id !== undefined)
+      : []
 
     if (!creatorId) continue
 
@@ -132,6 +146,27 @@ export async function seedTasks(
 
     if (existing.docs.length > 0) {
       taskDocs[item.slug] = existing.docs[0].id
+      await payload.update({
+        collection: 'tasks',
+        id: existing.docs[0].id,
+        data: {
+          title: item.title,
+          description: item.description ? createLexicalContent(item.description) : undefined,
+          project: projectId ? (projectId as any) : undefined,
+          parentTask: parentTaskId ? (parentTaskId as any) : undefined,
+          status: item.status,
+          priority: item.priority,
+          team: teamId ? (teamId as any) : undefined,
+          assignee: assigneeId ? (assigneeId as any) : undefined,
+          createdBy: creatorId as any,
+          category: categoryId ? (categoryId as any) : undefined,
+          tags: tagIds.length > 0 ? (tagIds as any) : undefined,
+          estimatedHours: item.estimatedHours,
+          loggedHours: item.loggedHours ?? 0,
+          dueDate,
+        },
+        overrideAccess: true,
+      })
     } else {
       const created = await payload.create({
         collection: 'tasks',
@@ -146,10 +181,11 @@ export async function seedTasks(
           team: teamId ? (teamId as any) : undefined,
           assignee: assigneeId ? (assigneeId as any) : undefined,
           createdBy: creatorId as any,
+          category: categoryId ? (categoryId as any) : undefined,
+          tags: tagIds.length > 0 ? (tagIds as any) : undefined,
           estimatedHours: item.estimatedHours,
           loggedHours: item.loggedHours ?? 0,
           dueDate,
-          tags: item.tags,
           completedAt: item.status === 'completed' ? new Date().toISOString() : undefined,
         },
         overrideAccess: true,

@@ -16,6 +16,8 @@ import { AuditLogs } from './collections/AuditLogs'
 import { Projects } from './collections/Projects'
 import { Tasks } from './collections/Tasks'
 import { Comments } from './collections/Comments'
+import { Categories } from './collections/Categories'
+import { Tags } from './collections/Tags'
 import { Notifications } from './collections/Notifications'
 import { NotificationTemplateCategories } from './collections/NotificationTemplateCategories'
 import { NotificationTemplates } from './collections/NotificationTemplates'
@@ -44,6 +46,8 @@ export default buildConfig({
     Teams,
     Projects,
     Tasks,
+    Categories,
+    Tags,
     Comments,
     Notifications,
     NotificationTemplateCategories,

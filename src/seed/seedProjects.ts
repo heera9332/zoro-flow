@@ -12,7 +12,8 @@ export interface SeedProjectDefinition {
   memberEmails: string[]
   budget: number
   progress: number
-  tags: string[]
+  categorySlug?: string
+  tagSlugs: string[]
 }
 
 export const defaultProjects: SeedProjectDefinition[] = [
@@ -27,7 +28,8 @@ export const defaultProjects: SeedProjectDefinition[] = [
     memberEmails: ['dev@zoroflow.com', 'pm@zoroflow.com'],
     budget: 50000,
     progress: 45,
-    tags: ['core', 'engineering', 'rbac'],
+    categorySlug: 'engineering',
+    tagSlugs: ['core', 'engineering', 'rbac'],
   },
   {
     title: 'Customer Onboarding Redesign',
@@ -40,7 +42,8 @@ export const defaultProjects: SeedProjectDefinition[] = [
     memberEmails: ['pm@zoroflow.com'],
     budget: 20000,
     progress: 15,
-    tags: ['design', 'ui-ux', 'growth'],
+    categorySlug: 'product-design',
+    tagSlugs: ['design', 'ui-ux', 'growth'],
   },
   {
     title: 'Q4 Enterprise Sales Campaign',
@@ -53,14 +56,17 @@ export const defaultProjects: SeedProjectDefinition[] = [
     memberEmails: ['sales@zoroflow.com'],
     budget: 35000,
     progress: 60,
-    tags: ['sales', 'leads', 'revenue'],
+    categorySlug: 'marketing-sales',
+    tagSlugs: ['sales', 'leads', 'revenue'],
   },
 ]
 
 export async function seedProjects(
   payload: Payload,
   teamDocs: Record<string, string | number>,
-  userDocs: Record<string, string | number>
+  userDocs: Record<string, string | number>,
+  categoryDocs?: Record<string, string | number>,
+  tagDocs?: Record<string, string | number>,
 ): Promise<Record<string, string | number>> {
   const projectDocs: Record<string, string | number> = {}
 
@@ -70,6 +76,13 @@ export async function seedProjects(
     const memberIds = proj.memberEmails
       .map((email) => userDocs[email])
       .filter((id): id is string | number => id !== undefined)
+
+    const categoryId = proj.categorySlug && categoryDocs ? categoryDocs[proj.categorySlug] : undefined
+    const tagIds = proj.tagSlugs && tagDocs
+      ? proj.tagSlugs
+          .map((slug) => tagDocs[slug])
+          .filter((id): id is string | number => id !== undefined)
+      : []
 
     if (!ownerId) continue
 
@@ -87,6 +100,24 @@ export async function seedProjects(
 
     if (existing.docs.length > 0) {
       projectDocs[proj.slug] = existing.docs[0].id
+      await payload.update({
+        collection: 'projects',
+        id: existing.docs[0].id,
+        data: {
+          title: proj.title,
+          description: proj.description ? createLexicalContent(proj.description) : undefined,
+          status: proj.status,
+          priority: proj.priority,
+          team: teamId ? (teamId as any) : undefined,
+          owner: ownerId as any,
+          members: memberIds as any,
+          category: categoryId ? (categoryId as any) : undefined,
+          tags: tagIds.length > 0 ? (tagIds as any) : undefined,
+          budget: proj.budget,
+          progress: proj.progress,
+        },
+        overrideAccess: true,
+      })
     } else {
       const created = await payload.create({
         collection: 'projects',
@@ -99,9 +130,10 @@ export async function seedProjects(
           team: teamId ? (teamId as any) : undefined,
           owner: ownerId as any,
           members: memberIds as any,
+          category: categoryId ? (categoryId as any) : undefined,
+          tags: tagIds.length > 0 ? (tagIds as any) : undefined,
           budget: proj.budget,
           progress: proj.progress,
-          tags: proj.tags,
         },
         overrideAccess: true,
       })

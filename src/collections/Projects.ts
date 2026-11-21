@@ -9,7 +9,7 @@ export const Projects: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     group: 'Workspace',
-    defaultColumns: ['title', 'status', 'priority', 'owner', 'team', 'targetEndDate'],
+    defaultColumns: ['title', 'category', 'status', 'priority', 'owner', 'team', 'targetEndDate'],
   },
   access: {
     read: accessFor('projects.view', 'projects'),
@@ -41,6 +41,10 @@ export const Projects: CollectionConfig = {
       // Enforce data scope on creation and ownership validation
       enforceRecordScope('projects.create', 'owner', 'team'),
       async ({ data, req, operation, originalDoc }) => {
+        if (req.context?.skipScopeEnforcement || !req.user) {
+          return data
+        }
+
         // Enforce projects.assign permission for reassigning owner or members on update
         if (operation === 'update' && originalDoc) {
           const ownerChanged =
@@ -72,6 +76,7 @@ export const Projects: CollectionConfig = {
           details: {
             title: doc.title,
             status: doc.status,
+            category: getRelationId(doc.category),
             owner: getRelationId(doc.owner),
             team: getRelationId(doc.team),
           },
@@ -116,6 +121,16 @@ export const Projects: CollectionConfig = {
       admin: {
         description:
           'Project description with rich text formatting, headings, lists, links, and user mentions',
+      },
+    },
+    {
+      name: 'category',
+      type: 'relationship',
+      relationTo: 'categories',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Primary project category',
       },
     },
     {
@@ -238,10 +253,13 @@ export const Projects: CollectionConfig = {
     },
     {
       name: 'tags',
-      type: 'text',
+      type: 'relationship',
+      relationTo: 'tags',
       hasMany: true,
+      index: true,
       admin: {
-        description: 'Project categorization tags',
+        position: 'sidebar',
+        description: 'Project tags / labels',
       },
     },
   ],

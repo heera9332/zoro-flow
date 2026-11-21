@@ -68,6 +68,7 @@ describe('Projects Collection & Authorization', () => {
     const pmProjects = await payload.find({
       collection: 'projects',
       user: pmUser,
+      limit: 100,
       overrideAccess: false,
     })
 
