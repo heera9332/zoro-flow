@@ -1,19 +1,23 @@
 'use client'
 
-import { getTranslation } from '@payloadcms/translations'
-import { Link, toast, useAuth, useConfig, useListQuery, useTranslation } from '@payloadcms/ui'
+import { Link, toast, useAuth, useConfig, useListQuery } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DndProvider, useDrag, useDrop } from 'react-dnd'
 import { HTML5Backend } from 'react-dnd-html5-backend'
+import {
+  DEFAULT_TASK_COLUMNS,
+  KANBAN_PREFERENCES_KEY,
+  type KanbanColumnConfig,
+  slugifyColumnStatus,
+} from '../constants'
 import './TaskKanbanBoard.scss'
 
 const TASK_CARD_TYPE = 'TASK_CARD'
 const DEFAULT_COLUMN_LIMIT = 20
 const COLUMN_LIMIT_OPTIONS = [10, 20, 50, 0] as const
+const LOCAL_COLUMNS_STORAGE_KEY = 'zoroflow.tasks.kanbanColumns'
 
-const ALLOWED_KANBAN_STATUSES = ['todo', 'in-progress', 'completed'] as const
-type KanbanStatus = (typeof ALLOWED_KANBAN_STATUSES)[number]
 type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 
 interface PopulatedRef {
@@ -28,8 +32,8 @@ interface TaskRecord {
   id: string | number
   title: string
   slug: string
-  status: KanbanStatus
-  priority: 'low' | 'medium' | 'high' | 'urgent'
+  status: string
+  priority: TaskPriority
   order?: number | null
   dueDate?: string | null
   estimatedHours?: number | null
@@ -39,14 +43,9 @@ interface TaskRecord {
   category?: PopulatedRef | string | number | null
 }
 
-interface KanbanColumnDef {
-  label: string
-  value: KanbanStatus
-}
-
 interface DragTaskItem {
   id: string | number
-  status: KanbanStatus
+  status: string
   order: number
 }
 
@@ -58,6 +57,49 @@ interface InlineTaskDraft {
   dueDate: string
   priority: TaskPriority
   title: string
+}
+
+function formatStatusLabel(value: string): string {
+  return value
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+function normalizeColumnConfigs(rawColumns: unknown): KanbanColumnConfig[] {
+  const defaultMap = new Map(DEFAULT_TASK_COLUMNS.map((c) => [c.value, c]))
+  const result: KanbanColumnConfig[] = []
+  const seen = new Set<string>()
+
+  if (Array.isArray(rawColumns)) {
+    for (const item of rawColumns) {
+      if (!item || typeof item !== 'object') continue
+      const candidate = item as Partial<KanbanColumnConfig>
+      const value = typeof candidate.value === 'string' ? candidate.value.trim() : ''
+      if (!value || seen.has(value)) continue
+      seen.add(value)
+      const def = defaultMap.get(value)
+      result.push({
+        value,
+        label:
+          typeof candidate.label === 'string' && candidate.label.trim()
+            ? candidate.label.trim()
+            : def?.label || formatStatusLabel(value),
+        visible: typeof candidate.visible === 'boolean' ? candidate.visible : true,
+        isDefault: Boolean(def),
+      })
+    }
+  }
+
+  for (const def of DEFAULT_TASK_COLUMNS) {
+    if (!seen.has(def.value)) {
+      result.push({ ...def })
+      seen.add(def.value)
+    }
+  }
+
+  return result
 }
 
 function buildUniqueTaskSlug(title: string, existingTasks: TaskRecord[]): string {
@@ -103,7 +145,10 @@ function getDisplayName(ref: PopulatedRef | string | number | null | undefined):
   return ref.title || ref.name || ref.displayName || ref.email || null
 }
 
-function formatDueDate(value: string | null | undefined, status: KanbanStatus): {
+function formatDueDate(
+  value: string | null | undefined,
+  status: string
+): {
   text: string
   overdue: boolean
 } | null {
@@ -354,6 +399,7 @@ function KanbanColumn({
   onCreateTask,
   onDropOnCard,
   onDropOnColumn,
+  onHideColumn,
   onOpenCreate,
   onShowMore,
   savingIds,
@@ -362,17 +408,18 @@ function KanbanColumn({
 }: {
   adminRoute: string
   canEdit: boolean
-  column: KanbanColumnDef
+  column: KanbanColumnConfig
   creatingError: string | null
   hasCreatePermission: boolean
   isAdding: boolean
   isSubmittingCreate: boolean
   onCancelCreate: () => void
-  onCreateTask: (status: KanbanStatus, draft: InlineTaskDraft) => Promise<void>
+  onCreateTask: (status: string, draft: InlineTaskDraft) => Promise<void>
   onDropOnCard: (draggedId: string | number, targetTask: TaskRecord) => void
-  onDropOnColumn: (draggedId: string | number, targetStatus: KanbanStatus) => void
-  onOpenCreate: (status: KanbanStatus) => void
-  onShowMore: (status: KanbanStatus) => void
+  onDropOnColumn: (draggedId: string | number, targetStatus: string) => void
+  onHideColumn: (status: string) => void
+  onOpenCreate: (status: string) => void
+  onShowMore: (status: string) => void
   savingIds: Set<string>
   tasks: TaskRecord[]
   visibleLimit: number
@@ -412,7 +459,19 @@ function KanbanColumn({
           />
           <h2 className="task-kanban-column__title">{column.label}</h2>
         </div>
-        <span className="task-kanban-column__count">{tasks.length}</span>
+
+        <div className="task-kanban-column__header-actions">
+          <span className="task-kanban-column__count">{tasks.length}</span>
+          <button
+            aria-label={`Hide ${column.label} column`}
+            className="task-kanban-column__hide-btn"
+            onClick={() => onHideColumn(column.value)}
+            title={`Hide ${column.label}`}
+            type="button"
+          >
+            ×
+          </button>
+        </div>
       </header>
 
       <div className="task-kanban-column__cards">
@@ -469,6 +528,96 @@ function KanbanColumn({
   )
 }
 
+function AddColumnRail({
+  onAddColumn,
+}: {
+  onAddColumn: (label: string) => { error?: string; ok: boolean }
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [label, setLabel] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const result = onAddColumn(label)
+    if (!result.ok) {
+      setError(result.error || 'Could not add column')
+      return
+    }
+    setLabel('')
+    setError(null)
+    setIsOpen(false)
+  }
+
+  if (!isOpen) {
+    return (
+      <div className="task-kanban__add-column-rail">
+        <button
+          className="task-kanban__add-column-btn"
+          onClick={() => {
+            setError(null)
+            setIsOpen(true)
+          }}
+          type="button"
+        >
+          <span>+ Add column</span>
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="task-kanban__add-column-rail">
+      <form className="task-kanban-inline-form" onSubmit={handleSubmit}>
+        <input
+          aria-label="New column name"
+          autoFocus
+          className="task-kanban-inline-form__input"
+          maxLength={48}
+          onChange={(e) => {
+            setLabel(e.target.value)
+            if (error) setError(null)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              setIsOpen(false)
+              setError(null)
+            }
+          }}
+          placeholder="Column name (e.g. In Review)"
+          type="text"
+          value={label}
+        />
+        {error && (
+          <div className="task-kanban-inline-form__error" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="task-kanban-inline-form__actions">
+          <button
+            className="task-kanban-inline-form__submit"
+            disabled={!label.trim()}
+            type="submit"
+          >
+            Add Column
+          </button>
+          <button
+            className="task-kanban-inline-form__cancel"
+            onClick={() => {
+              setIsOpen(false)
+              setError(null)
+            }}
+            type="button"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 export function TaskKanbanBoard({
   hasCreatePermission,
 }: TaskKanbanBoardProps): React.ReactElement {
@@ -477,48 +626,12 @@ export function TaskKanbanBoard({
     config: {
       routes: { admin: adminRoute, api: apiRoute = '/api' },
     },
-    getEntityConfig,
   } = useConfig()
-  const { i18n } = useTranslation()
   const { query } = useListQuery()
 
-  const tasksConfig = getEntityConfig({ collectionSlug: 'tasks' })
   const canUpdateTasks = Boolean(permissions?.collections?.tasks?.update)
 
-  // Dynamically build the 3 status columns from the tasks collection schema
-  const columns = useMemo<KanbanColumnDef[]>(() => {
-    const statusField = tasksConfig?.fields?.find(
-      (f) => 'name' in f && f.name === 'status' && f.type === 'select'
-    )
-    const rawOptions =
-      statusField && 'options' in statusField && Array.isArray(statusField.options)
-        ? statusField.options
-        : []
-
-    const dynamicCols: KanbanColumnDef[] = []
-    for (const opt of rawOptions) {
-      const value = typeof opt === 'string' ? opt : opt.value
-      if ((ALLOWED_KANBAN_STATUSES as readonly string[]).includes(value)) {
-        const translated = typeof opt === 'string' ? opt : getTranslation(opt.label, i18n)
-        const label = typeof translated === 'string' && translated.length > 0 ? translated : String(value)
-        dynamicCols.push({
-          label,
-          value: value as KanbanStatus,
-        })
-      }
-    }
-
-    if (dynamicCols.length === 3) {
-      return dynamicCols
-    }
-
-    return [
-      { label: 'To Do', value: 'todo' },
-      { label: 'In Progress', value: 'in-progress' },
-      { label: 'Completed', value: 'completed' },
-    ]
-  }, [i18n, tasksConfig?.fields])
-
+  const [columnConfigs, setColumnConfigs] = useState<KanbanColumnConfig[]>(DEFAULT_TASK_COLUMNS)
   const [tasks, setTasks] = useState<TaskRecord[]>([])
   const [totalDocs, setTotalDocs] = useState<number>(0)
   const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -527,18 +640,114 @@ export function TaskKanbanBoard({
   const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set())
   const [refreshTick, setRefreshTick] = useState<number>(0)
   const [columnLimit, setColumnLimit] = useState<number>(DEFAULT_COLUMN_LIMIT)
-  const [columnExtraLimits, setColumnExtraLimits] = useState<Record<KanbanStatus, number>>({
-    todo: 0,
-    'in-progress': 0,
-    completed: 0,
-  })
-  const [addingColumn, setAddingColumn] = useState<KanbanStatus | null>(null)
+  const [columnExtraLimits, setColumnExtraLimits] = useState<Record<string, number>>({})
+  const [addingColumn, setAddingColumn] = useState<string | null>(null)
   const [isCreatingTask, setIsCreatingTask] = useState<boolean>(false)
   const [creatingError, setCreatingError] = useState<string | null>(null)
+  const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState<boolean>(false)
+  const [popoverColumnName, setPopoverColumnName] = useState<string>('')
+  const [popoverColumnError, setPopoverColumnError] = useState<string | null>(null)
+
+  const columnsMenuRef = useRef<HTMLDivElement | null>(null)
 
   const queryWhere = query?.where
   const userId = user?.id
   const searchQuery = typeof query?.search === 'string' ? query.search.trim() : ''
+
+  // Close Columns popover on outside click or Escape
+  useEffect(() => {
+    if (!isColumnsMenuOpen) return
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (columnsMenuRef.current && !columnsMenuRef.current.contains(event.target as Node)) {
+        setIsColumnsMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsColumnsMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isColumnsMenuOpen])
+
+  // Load saved column config from Payload preferences (with localStorage fallback)
+  useEffect(() => {
+    let cancelled = false
+
+    const loadColumnPreferences = async () => {
+      try {
+        const res = await fetch(`${apiRoute}/payload-preferences/${KANBAN_PREFERENCES_KEY}`, {
+          credentials: 'include',
+        })
+        if (res.ok) {
+          const data = (await res.json()) as {
+            value?: { columns?: unknown }
+          }
+          if (!cancelled && Array.isArray(data?.value?.columns)) {
+            const normalized = normalizeColumnConfigs(data.value.columns)
+            setColumnConfigs(normalized)
+            try {
+              window.localStorage.setItem(LOCAL_COLUMNS_STORAGE_KEY, JSON.stringify(normalized))
+            } catch {
+              // Ignore local storage errors
+            }
+            return
+          }
+        }
+      } catch {
+        // Fallback to localStorage below
+      }
+
+      if (!cancelled) {
+        try {
+          const stored = window.localStorage.getItem(LOCAL_COLUMNS_STORAGE_KEY)
+          if (stored) {
+            const parsed: unknown = JSON.parse(stored)
+            if (Array.isArray(parsed)) {
+              setColumnConfigs(normalizeColumnConfigs(parsed))
+            }
+          }
+        } catch {
+          // Ignore malformed localStorage
+        }
+      }
+    }
+
+    void loadColumnPreferences()
+    return () => {
+      cancelled = true
+    }
+  }, [apiRoute])
+
+  const persistColumnConfigs = useCallback(
+    (nextColumns: KanbanColumnConfig[]) => {
+      setColumnConfigs(nextColumns)
+      try {
+        window.localStorage.setItem(LOCAL_COLUMNS_STORAGE_KEY, JSON.stringify(nextColumns))
+      } catch {
+        // Ignore storage write errors
+      }
+
+      void fetch(`${apiRoute}/payload-preferences/${KANBAN_PREFERENCES_KEY}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          value: { columns: nextColumns },
+        }),
+      }).catch(() => {
+        // Silently keep local state/localStorage if offline
+      })
+    },
+    [apiRoute]
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -606,28 +815,142 @@ export function TaskKanbanBoard({
     setRefreshTick((prev) => prev + 1)
   }, [])
 
-  const tasksByStatus = useMemo(() => {
-    const grouped: Record<KanbanStatus, TaskRecord[]> = {
-      todo: [],
-      'in-progress': [],
-      completed: [],
-    }
+  // Merge user-configured columns with any extra statuses present in loaded tasks
+  const allColumns = useMemo(() => {
+    const known = new Set(columnConfigs.map((c) => c.value))
+    const merged = [...columnConfigs]
 
     for (const task of tasks) {
-      if (task.status in grouped) {
-        grouped[task.status].push(task)
+      const status = typeof task.status === 'string' ? task.status.trim() : ''
+      if (status && !known.has(status)) {
+        known.add(status)
+        merged.push({
+          label: formatStatusLabel(status),
+          value: status,
+          visible: true,
+          isDefault: false,
+        })
       }
     }
 
-    for (const key of ALLOWED_KANBAN_STATUSES) {
+    return merged
+  }, [columnConfigs, tasks])
+
+  const visibleColumns = useMemo(
+    () => allColumns.filter((col) => col.visible),
+    [allColumns]
+  )
+
+  const tasksByStatus = useMemo(() => {
+    const grouped: Record<string, TaskRecord[]> = {}
+    for (const col of allColumns) {
+      grouped[col.value] = []
+    }
+
+    for (const task of tasks) {
+      const status = typeof task.status === 'string' ? task.status.trim() : 'todo'
+      if (!grouped[status]) {
+        grouped[status] = []
+      }
+      grouped[status].push(task)
+    }
+
+    for (const key of Object.keys(grouped)) {
       grouped[key].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     }
 
     return grouped
-  }, [tasks])
+  }, [allColumns, tasks])
+
+  const handleToggleColumn = useCallback(
+    (statusValue: string) => {
+      const next = allColumns.map((col) =>
+        col.value === statusValue ? { ...col, visible: !col.visible } : col
+      )
+      persistColumnConfigs(next)
+    },
+    [allColumns, persistColumnConfigs]
+  )
+
+  const handleHideColumn = useCallback(
+    (statusValue: string) => {
+      const next = allColumns.map((col) =>
+        col.value === statusValue ? { ...col, visible: false } : col
+      )
+      persistColumnConfigs(next)
+    },
+    [allColumns, persistColumnConfigs]
+  )
+
+  const handleAddColumn = useCallback(
+    (rawLabel: string): { error?: string; ok: boolean } => {
+      const label = rawLabel.trim()
+      if (!label) {
+        return { ok: false, error: 'Column name is required' }
+      }
+
+      const value = slugifyColumnStatus(label)
+      if (!value) {
+        return { ok: false, error: 'Enter letters or numbers for the column name' }
+      }
+
+      const existing = allColumns.find((col) => col.value === value)
+      if (existing) {
+        if (!existing.visible) {
+          const next = allColumns.map((col) =>
+            col.value === value ? { ...col, visible: true } : col
+          )
+          persistColumnConfigs(next)
+          toast.success(`"${existing.label}" column shown`)
+          return { ok: true }
+        }
+        return { ok: false, error: `"${existing.label}" column already exists` }
+      }
+
+      const next: KanbanColumnConfig[] = [
+        ...allColumns,
+        {
+          label,
+          value,
+          visible: true,
+          isDefault: false,
+        },
+      ]
+      persistColumnConfigs(next)
+      toast.success(`Added "${label}" column`)
+      return { ok: true }
+    },
+    [allColumns, persistColumnConfigs]
+  )
+
+  const handleRemoveCustomColumn = useCallback(
+    (statusValue: string) => {
+      const count = tasksByStatus[statusValue]?.length ?? 0
+      if (count > 0) {
+        toast.error('Move or delete tasks in this column before removing it')
+        return
+      }
+      const next = allColumns.filter((col) => col.isDefault || col.value !== statusValue)
+      persistColumnConfigs(next)
+      toast.success('Column removed')
+    },
+    [allColumns, persistColumnConfigs, tasksByStatus]
+  )
+
+  const handleResetColumns = useCallback(() => {
+    const customWithTasks = allColumns.filter(
+      (col) => !col.isDefault && (tasksByStatus[col.value]?.length ?? 0) > 0
+    )
+    const next = [
+      ...DEFAULT_TASK_COLUMNS.map((c) => ({ ...c, visible: true })),
+      ...customWithTasks.map((c) => ({ ...c, visible: true })),
+    ]
+    persistColumnConfigs(next)
+    toast.success('Reset to default columns')
+  }, [allColumns, persistColumnConfigs, tasksByStatus])
 
   const persistTaskMove = useCallback(
-    async (taskId: string | number, nextStatus: KanbanStatus, nextOrder: number) => {
+    async (taskId: string | number, nextStatus: string, nextOrder: number) => {
       const idKey = String(taskId)
       const previousSnapshot = tasks
       const currentTask = tasks.find((t) => String(t.id) === idKey)
@@ -668,7 +991,6 @@ export function TaskKanbanBoard({
           throw new Error(errMsg)
         }
       } catch (err: unknown) {
-        // Roll back optimistic state on server RBAC or validation rejection
         setTasks(previousSnapshot)
         toast.error(err instanceof Error ? err.message : 'Unable to move task')
       } finally {
@@ -683,11 +1005,11 @@ export function TaskKanbanBoard({
   )
 
   const handleDropOnColumn = useCallback(
-    (draggedId: string | number, targetStatus: KanbanStatus) => {
+    (draggedId: string | number, targetStatus: string) => {
       const currentTask = tasks.find((t) => String(t.id) === String(draggedId))
       if (!currentTask || currentTask.status === targetStatus) return
 
-      const columnTasks = tasksByStatus[targetStatus]
+      const columnTasks = tasksByStatus[targetStatus] || []
       const maxOrder = columnTasks.reduce((max, t) => Math.max(max, t.order ?? 0), 0)
       const nextOrder = columnTasks.length === 0 ? 0 : maxOrder + 1
 
@@ -705,7 +1027,7 @@ export function TaskKanbanBoard({
     [persistTaskMove]
   )
 
-  const handleOpenCreate = useCallback((status: KanbanStatus) => {
+  const handleOpenCreate = useCallback((status: string) => {
     setCreatingError(null)
     setAddingColumn(status)
   }, [])
@@ -715,7 +1037,7 @@ export function TaskKanbanBoard({
     setAddingColumn(null)
   }, [])
 
-  const handleShowMoreInColumn = useCallback((status: KanbanStatus) => {
+  const handleShowMoreInColumn = useCallback((status: string) => {
     setColumnExtraLimits((prev) => ({
       ...prev,
       [status]: (prev[status] ?? 0) + DEFAULT_COLUMN_LIMIT,
@@ -723,7 +1045,7 @@ export function TaskKanbanBoard({
   }, [])
 
   const handleCreateTask = useCallback(
-    async (status: KanbanStatus, draft: InlineTaskDraft) => {
+    async (status: string, draft: InlineTaskDraft) => {
       setIsCreatingTask(true)
       setCreatingError(null)
 
@@ -775,7 +1097,6 @@ export function TaskKanbanBoard({
           setTasks((prev) => [...prev, createdTask])
           setTotalDocs((prev) => prev + 1)
 
-          // Ensure newly created task at bottom of truncated column is visible
           if (columnLimit > 0) {
             const effectiveLimit = columnLimit + (columnExtraLimits[status] ?? 0)
             if (columnTasks.length >= effectiveLimit) {
@@ -819,7 +1140,8 @@ export function TaskKanbanBoard({
             <span className="task-kanban__summary">
               {tasks.length}
               {totalDocs > tasks.length ? ` of ${totalDocs}` : ''}{' '}
-              {tasks.length === 1 ? 'task' : 'tasks'} across {columns.length} columns
+              {tasks.length === 1 ? 'task' : 'tasks'} across {visibleColumns.length} of{' '}
+              {allColumns.length} columns
               {!canUpdateTasks && ' · Read-only'}
             </span>
           </div>
@@ -833,7 +1155,7 @@ export function TaskKanbanBoard({
                 onChange={(e) => {
                   const next = Number(e.target.value)
                   setColumnLimit(Number.isFinite(next) ? next : DEFAULT_COLUMN_LIMIT)
-                  setColumnExtraLimits({ todo: 0, 'in-progress': 0, completed: 0 })
+                  setColumnExtraLimits({})
                 }}
                 value={columnLimit}
               >
@@ -844,6 +1166,123 @@ export function TaskKanbanBoard({
                 ))}
               </select>
             </label>
+
+            <div className="task-kanban__columns-menu-wrap" ref={columnsMenuRef}>
+              <button
+                aria-expanded={isColumnsMenuOpen}
+                aria-haspopup="true"
+                className={
+                  isColumnsMenuOpen
+                    ? 'task-kanban__toggle-btn task-kanban__toggle-btn--active'
+                    : 'task-kanban__toggle-btn'
+                }
+                onClick={() => {
+                  setPopoverColumnError(null)
+                  setIsColumnsMenuOpen((prev) => !prev)
+                }}
+                type="button"
+              >
+                Columns ({visibleColumns.length}/{allColumns.length})
+              </button>
+
+              {isColumnsMenuOpen && (
+                <div
+                  aria-label="Manage Kanban columns"
+                  className="task-kanban__columns-popover"
+                  role="dialog"
+                >
+                  <div className="task-kanban__columns-popover-header">
+                    <span className="task-kanban__columns-popover-title">Toggle columns</span>
+                    <button
+                      className="task-kanban__columns-reset-btn"
+                      onClick={handleResetColumns}
+                      type="button"
+                    >
+                      Reset
+                    </button>
+                  </div>
+
+                  <div className="task-kanban__columns-list">
+                    {allColumns.map((col) => {
+                      const count = tasksByStatus[col.value]?.length ?? 0
+                      return (
+                        <div className="task-kanban__columns-item" key={col.value}>
+                          <label className="task-kanban__columns-checkbox-label">
+                            <input
+                              checked={col.visible}
+                              onChange={() => handleToggleColumn(col.value)}
+                              type="checkbox"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className={`task-kanban-column__dot task-kanban-column__dot--${col.value}`}
+                            />
+                            <span className="task-kanban__columns-item-name">{col.label}</span>
+                            <span className="task-kanban__columns-item-count">{count}</span>
+                          </label>
+
+                          {!col.isDefault && (
+                            <button
+                              aria-label={`Remove ${col.label} column`}
+                              className="task-kanban__columns-remove-btn"
+                              disabled={count > 0}
+                              onClick={() => handleRemoveCustomColumn(col.value)}
+                              title={
+                                count > 0
+                                  ? 'Move or delete tasks in this column before removing'
+                                  : 'Remove custom column'
+                              }
+                              type="button"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  <form
+                    className="task-kanban__columns-add-form"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const res = handleAddColumn(popoverColumnName)
+                      if (!res.ok) {
+                        setPopoverColumnError(res.error || 'Could not add column')
+                        return
+                      }
+                      setPopoverColumnName('')
+                      setPopoverColumnError(null)
+                    }}
+                  >
+                    <input
+                      aria-label="Add new column name"
+                      className="task-kanban-inline-form__input"
+                      maxLength={48}
+                      onChange={(e) => {
+                        setPopoverColumnName(e.target.value)
+                        if (popoverColumnError) setPopoverColumnError(null)
+                      }}
+                      placeholder="New column name..."
+                      type="text"
+                      value={popoverColumnName}
+                    />
+                    <button
+                      className="task-kanban-inline-form__submit"
+                      disabled={!popoverColumnName.trim()}
+                      type="submit"
+                    >
+                      Add
+                    </button>
+                  </form>
+                  {popoverColumnError && (
+                    <div className="task-kanban-inline-form__error" role="alert">
+                      {popoverColumnError}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             {userId && (
               <button
@@ -887,9 +1326,20 @@ export function TaskKanbanBoard({
               Retry
             </button>
           </div>
+        ) : visibleColumns.length === 0 ? (
+          <div className="task-kanban__state">
+            <span className="task-kanban__state-title">All columns are hidden</span>
+            <button
+              className="task-kanban__toggle-btn"
+              onClick={handleResetColumns}
+              type="button"
+            >
+              Show default columns
+            </button>
+          </div>
         ) : (
           <div className="task-kanban__board">
-            {columns.map((column) => {
+            {visibleColumns.map((column) => {
               const effectiveLimit =
                 columnLimit === 0
                   ? 0
@@ -909,6 +1359,7 @@ export function TaskKanbanBoard({
                   onCreateTask={handleCreateTask}
                   onDropOnCard={handleDropOnCard}
                   onDropOnColumn={handleDropOnColumn}
+                  onHideColumn={handleHideColumn}
                   onOpenCreate={handleOpenCreate}
                   onShowMore={handleShowMoreInColumn}
                   savingIds={savingIds}
@@ -917,6 +1368,8 @@ export function TaskKanbanBoard({
                 />
               )
             })}
+
+            <AddColumnRail onAddColumn={handleAddColumn} />
           </div>
         )}
       </div>
