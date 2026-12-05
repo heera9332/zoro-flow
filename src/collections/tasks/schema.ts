@@ -35,7 +35,7 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
     {
       name: 'description',
       type: 'richText',
-      editor: defaultLexical,
+      editor: defaultLexical({ minHeight: 200 }),
       admin: {
         description:
           'Task description with rich text formatting, headings, lists, links, and user mentions',

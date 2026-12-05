@@ -13,31 +13,63 @@ import {
   BlockquoteFeature,
   lexicalEditor,
 } from '@payloadcms/richtext-lexical'
+import { EditorHeightFeature } from '../features/editor-height/server'
 import { MentionsFeature } from '../features/mentions/server'
+
+type LexicalEditorProvider = ReturnType<typeof lexicalEditor>
+
+export interface DefaultLexicalOptions {
+  minHeight?: number | string
+}
+
+function buildDefaultLexicalEditor(
+  options?: DefaultLexicalOptions
+): LexicalEditorProvider {
+  const minHeight = options?.minHeight ?? 140
+
+  return lexicalEditor({
+    features: () => [
+      ParagraphFeature(),
+      HeadingFeature({ enabledHeadingSizes: ['h2', 'h3', 'h4'] }),
+      BoldFeature(),
+      ItalicFeature(),
+      UnderlineFeature(),
+      StrikethroughFeature(),
+      OrderedListFeature(),
+      UnorderedListFeature(),
+      BlockquoteFeature(),
+      LinkFeature({
+        enabledCollections: ['projects', 'tasks', 'media'],
+      }),
+      MentionsFeature(),
+      EditorHeightFeature({ minHeight }),
+      InlineToolbarFeature(),
+      FixedToolbarFeature(),
+    ],
+  })
+}
+
+const baseDefaultLexical = buildDefaultLexicalEditor()
 
 /**
  * Minimal Lexical RichText editor based on Payload's website template,
- * extended with custom Mention support (@ trigger and /mention slash command).
+ * extended with custom Mention support (@ trigger and /mention slash command)
+ * and configurable minimum height (`defaultLexical({ minHeight: 200 })`).
  */
-export const defaultLexical = lexicalEditor({
-  features: () => [
-    ParagraphFeature(),
-    HeadingFeature({ enabledHeadingSizes: ['h2', 'h3', 'h4'] }),
-    BoldFeature(),
-    ItalicFeature(),
-    UnderlineFeature(),
-    StrikethroughFeature(),
-    OrderedListFeature(),
-    UnorderedListFeature(),
-    BlockquoteFeature(),
-    LinkFeature({
-      enabledCollections: ['projects', 'tasks', 'media'],
-    }),
-    MentionsFeature(),
-    InlineToolbarFeature(),
-    FixedToolbarFeature(),
-  ],
-})
+export function defaultLexical(
+  options?: DefaultLexicalOptions
+): LexicalEditorProvider
+export function defaultLexical(
+  args: Parameters<LexicalEditorProvider>[0]
+): ReturnType<LexicalEditorProvider>
+export function defaultLexical(
+  arg?: DefaultLexicalOptions | Parameters<LexicalEditorProvider>[0]
+): LexicalEditorProvider | ReturnType<LexicalEditorProvider> {
+  if (arg && typeof arg === 'object' && 'config' in arg && arg.config) {
+    return baseDefaultLexical(arg)
+  }
+  return buildDefaultLexicalEditor(arg as DefaultLexicalOptions | undefined)
+}
 
 /**
  * Helper to construct a standard Lexical JSON root structure for programmatically
