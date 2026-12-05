@@ -8,6 +8,10 @@
 ## Tasks
 
 - Task repeat feature
+- kanban view
+- list view - default
+- calender view/timeline
+- 
 
 
 ## On dashboard page

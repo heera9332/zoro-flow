@@ -8,6 +8,18 @@ importers:
 
   .:
     dependencies:
+      '@bryntum/calendar-community':
+        specifier: ^8.0.2
+        version: 8.0.2
+      '@bryntum/calendar-react-community':
+        specifier: ^8.0.2
+        version: 8.0.2
+      '@bryntum/core-community':
+        specifier: 8.0.2
+        version: 8.0.2
+      '@bryntum/scheduler-community':
+        specifier: 8.0.2
+        version: 8.0.2
       '@lexical/react':
         specifier: 0.50.0
         version: 0.50.0(react-dom@19.2.9(react@19.2.9))(react@19.2.9)(typescript@5.7.3)(yjs@13.6.33)
@@ -213,6 +225,42 @@ packages:
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
+
+  '@bryntum/calendar-community@8.0.2':
+    resolution: {integrity: sha512-QpOPDkv74EgBs391NTkipjs7lRpA7+nG7IPaTAFVycf9ss7Z6+qgk3vK0aEN9KFL4N6jxqAp4zNl/cAn9Fzkvg==}
+    engines: {node: '>=0.10.0'}
+
+  '@bryntum/calendar-react-community@8.0.2':
+    resolution: {integrity: sha512-+XRnhnzqpdufaTBYnsCWlWNJAkrNWydHSI7/Z4yu++9uebZhZLW1Pkh0/UkNVYd9K0xJi2j+BajRduWhaQr70A==}
+    engines: {node: '>=0.10.0'}
+
+  '@bryntum/core-community@8.0.2':
+    resolution: {integrity: sha512-DAWZSYAGeHIMARLijJMh/379wn6p4MgTePxbe5e88EliE38kjab69wOw/wDCfeFBF4jFTpIafGmdgWshguIETg==}
+    engines: {node: '>=0.10.0'}
+
+  '@bryntum/core-react-community@8.0.2':
+    resolution: {integrity: sha512-M++bJCOGkNJRwwXcjPSF8utOpkBgnXVw/C7l074ErBl7SN+cYD/5SIu9pmk1CBgATdglZAHqHV5LtyzGkK6/VQ==}
+    engines: {node: '>=0.10.0'}
+
+  '@bryntum/engine-community@8.0.2':
+    resolution: {integrity: sha512-7slbSLZmfp1IOaMgpaQNt2B0yR7rZTPAxDTXHItaTmAIhEJeZFPTP58RXjBly7w05sKmS7Zohel8Im2+qgcJDA==}
+    engines: {node: '>=0.10.0'}
+
+  '@bryntum/grid-community@8.0.2':
+    resolution: {integrity: sha512-6a77LVEadgxf8bAv9sN4wVq7a9i9OAtKnU7u3kBCycy+jGgh1ZHcyusGLF2x1EQMudRv2Vq7RV4wHE7zcE8Hpg==}
+    engines: {node: '>=0.10.0'}
+
+  '@bryntum/grid-react-community@8.0.2':
+    resolution: {integrity: sha512-lOvmlbq8+G8w2gjlkqwmjJDbt9/6R9QGjuKWzBSXsveWTnVdBYQUdBrCXDNp7fUdN9Ch9w8APHkZtHEK4VB9fg==}
+    engines: {node: '>=0.10.0'}
+
+  '@bryntum/scheduler-community@8.0.2':
+    resolution: {integrity: sha512-TV2oZ5uvxDk08WaSxMyAh7iuG99pzk+Stp1eAX66zKn9RN5QIQRrv7K2XrSRnNAhx8qUjT4dohs7Y/5wW1sjcQ==}
+    engines: {node: '>=0.10.0'}
+
+  '@bryntum/scheduler-react-community@8.0.2':
+    resolution: {integrity: sha512-VsUjPC11cG3COqm/ujX4s/So86OImCFcUe0BegMQgc4t2DrMmHyPhzMz16HVN3+JYL7HbcXTGg4gpBeyrltmrg==}
+    engines: {node: '>=0.10.0'}
 
   '@csstools/color-helpers@6.1.2':
     resolution: {integrity: sha512-grhRy3OKmniaAEKXMjua5z/EODX0MSqBGjunw8+j/3HQjOnahs2AGhvEOIYVUWcU6ScApbhLhVrQTX8XqrMrow==}
@@ -4617,6 +4665,49 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.7
 
   '@borewit/text-codec@0.2.3': {}
+
+  '@bryntum/calendar-community@8.0.2':
+    dependencies:
+      '@bryntum/core-community': 8.0.2
+      '@bryntum/engine-community': 8.0.2
+      '@bryntum/grid-community': 8.0.2
+      '@bryntum/scheduler-community': 8.0.2
+
+  '@bryntum/calendar-react-community@8.0.2':
+    dependencies:
+      '@bryntum/calendar-community': 8.0.2
+      '@bryntum/core-react-community': 8.0.2
+      '@bryntum/grid-react-community': 8.0.2
+      '@bryntum/scheduler-react-community': 8.0.2
+
+  '@bryntum/core-community@8.0.2': {}
+
+  '@bryntum/core-react-community@8.0.2':
+    dependencies:
+      '@bryntum/core-community': 8.0.2
+
+  '@bryntum/engine-community@8.0.2': {}
+
+  '@bryntum/grid-community@8.0.2':
+    dependencies:
+      '@bryntum/core-community': 8.0.2
+
+  '@bryntum/grid-react-community@8.0.2':
+    dependencies:
+      '@bryntum/core-react-community': 8.0.2
+      '@bryntum/grid-community': 8.0.2
+
+  '@bryntum/scheduler-community@8.0.2':
+    dependencies:
+      '@bryntum/core-community': 8.0.2
+      '@bryntum/engine-community': 8.0.2
+      '@bryntum/grid-community': 8.0.2
+
+  '@bryntum/scheduler-react-community@8.0.2':
+    dependencies:
+      '@bryntum/core-react-community': 8.0.2
+      '@bryntum/grid-react-community': 8.0.2
+      '@bryntum/scheduler-community': 8.0.2
 
   '@csstools/color-helpers@6.1.2': {}
 

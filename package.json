@@ -19,6 +19,10 @@
     "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts"
   },
   "dependencies": {
+    "@bryntum/calendar-community": "^8.0.2",
+    "@bryntum/calendar-react-community": "^8.0.2",
+    "@bryntum/core-community": "8.0.2",
+    "@bryntum/scheduler-community": "8.0.2",
     "@lexical/react": "0.50.0",
     "@payloadcms/db-postgres": "3.93.0",
     "@payloadcms/email-nodemailer": "3.93.0",

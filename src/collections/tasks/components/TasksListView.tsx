@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import React, { Fragment, useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { ListViewClientProps } from 'payload'
 import {
@@ -16,7 +17,12 @@ import {
 import { TaskKanbanBoard } from './TaskKanbanBoard'
 import './TaskKanbanBoard.scss'
 
-type TasksViewMode = 'kanban' | 'list'
+const TaskTimelineView = dynamic(() => import('./TaskTimelineView'), {
+  ssr: false,
+  loading: () => <div className="task-timeline-view__state">Loading timeline view...</div>,
+})
+
+type TasksViewMode = 'kanban' | 'timeline' | 'list'
 
 const VIEW_STORAGE_KEY = 'zoroflow.tasks.viewMode'
 const VIEW_CHANGE_EVENT = 'zoroflow-tasks-view-change'
@@ -27,13 +33,13 @@ function readViewMode(): TasksViewMode {
   }
 
   const queryView = new URLSearchParams(window.location.search).get('view')
-  if (queryView === 'kanban' || queryView === 'list') {
+  if (queryView === 'kanban' || queryView === 'timeline' || queryView === 'list') {
     return queryView
   }
 
   try {
     const stored = window.localStorage.getItem(VIEW_STORAGE_KEY)
-    if (stored === 'kanban' || stored === 'list') {
+    if (stored === 'kanban' || stored === 'timeline' || stored === 'list') {
       return stored
     }
   } catch {
@@ -84,6 +90,29 @@ function KanbanIcon() {
   )
 }
 
+function TimelineIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="2" y1="4" x2="14" y2="4" />
+      <rect x="3" y="2.7" width="5" height="2.6" rx="0.6" fill="currentColor" />
+      <line x1="2" y1="8.2" x2="14" y2="8.2" />
+      <rect x="6" y="6.9" width="6" height="2.6" rx="0.6" fill="currentColor" />
+      <line x1="2" y1="12.4" x2="14" y2="12.4" />
+      <rect x="4" y="11.1" width="4.5" height="2.6" rx="0.6" fill="currentColor" />
+    </svg>
+  )
+}
+
 function ListIcon() {
   return (
     <svg
@@ -123,6 +152,15 @@ function ViewSwitcher({ mode, onChange }: ViewSwitcherProps) {
       >
         <KanbanIcon />
         <span>Kanban</span>
+      </button>
+      <button
+        type="button"
+        className={`tasks-view-switcher__btn ${mode === 'timeline' ? 'tasks-view-switcher__btn--active' : ''}`}
+        onClick={() => onChange('timeline')}
+        aria-pressed={mode === 'timeline'}
+      >
+        <TimelineIcon />
+        <span>Timeline</span>
       </button>
       <button
         type="button"
@@ -246,7 +284,11 @@ export function TasksListView(props: ListViewClientProps) {
             resolvedFilterOptions={resolvedFilterOptions}
           />
           <div className="tasks-mobile-switcher">{switcherElement}</div>
-          <TaskKanbanBoard hasCreatePermission={Boolean(hasCreatePermission)} />
+          {viewMode === 'timeline' ? (
+            <TaskTimelineView hasCreatePermission={Boolean(hasCreatePermission)} />
+          ) : (
+            <TaskKanbanBoard hasCreatePermission={Boolean(hasCreatePermission)} />
+          )}
         </Gutter>
         {AfterList}
       </div>
