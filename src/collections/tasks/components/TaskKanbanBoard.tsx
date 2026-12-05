@@ -643,7 +643,7 @@ function AddColumnRail({
           }}
           type="button"
         >
-          <span>+ Add column</span>
+          <span>+ Add Status</span>
         </button>
       </div>
     )
