@@ -42,6 +42,7 @@ export default buildConfig({
     },
     components: {
       actions: ['@/collections/notifications/components/NotificationBell#NotificationBell'],
+      afterLogin: ['@/components/auth/GoogleLoginSection#GoogleLoginSection'],
       beforeDashboard: ['@/components/dashboard/DashboardSummary#DashboardSummary'],
     },
   },

@@ -457,6 +457,11 @@ export interface User {
       email?: boolean | null;
     };
   };
+  googleAccount?: {
+    googleId?: string | null;
+    email?: string | null;
+    connectedAt?: string | null;
+  };
   notificationPreferences?:
     | {
         [k: string]: unknown;
@@ -1537,6 +1542,13 @@ export interface UsersSelect<T extends boolean = true> {
               inApp?: T;
               email?: T;
             };
+      };
+  googleAccount?:
+    | T
+    | {
+        googleId?: T;
+        email?: T;
+        connectedAt?: T;
       };
   notificationPreferences?: T;
   updatedAt?: T;

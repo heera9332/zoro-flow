@@ -1,3 +1,4 @@
+import { GoogleAccountSettings as GoogleAccountSettings_ea02b42a5ebd6139433d19b944d22f02 } from '@/collections/users/components/GoogleAccountSettings'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -17,11 +18,13 @@ import { HeadingFeatureClient as HeadingFeatureClient_e70f5e05f09f93e00b997edb1e
 import { ParagraphFeatureClient as ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { TasksListView as TasksListView_6ef95ff9f5cb656904bcaa7deb19ed04 } from '@/collections/tasks/components/TasksListView'
 import { NotificationBell as NotificationBell_1d51538668b30a75f941bb5242e1c13d } from '@/collections/notifications/components/NotificationBell'
+import { GoogleLoginSection as GoogleLoginSection_04e1509d4923572ab24a38ba7a17fdc8 } from '@/components/auth/GoogleLoginSection'
 import { DashboardSummary as DashboardSummary_9d8a373d62d0be7b819255d776e20826 } from '@/components/dashboard/DashboardSummary'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "@/collections/users/components/GoogleAccountSettings#GoogleAccountSettings": GoogleAccountSettings_ea02b42a5ebd6139433d19b944d22f02,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -41,6 +44,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ParagraphFeatureClient": ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/collections/tasks/components/TasksListView#TasksListView": TasksListView_6ef95ff9f5cb656904bcaa7deb19ed04,
   "@/collections/notifications/components/NotificationBell#NotificationBell": NotificationBell_1d51538668b30a75f941bb5242e1c13d,
+  "@/components/auth/GoogleLoginSection#GoogleLoginSection": GoogleLoginSection_04e1509d4923572ab24a38ba7a17fdc8,
   "@/components/dashboard/DashboardSummary#DashboardSummary": DashboardSummary_9d8a373d62d0be7b819255d776e20826,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

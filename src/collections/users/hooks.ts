@@ -3,6 +3,7 @@ import { logAuditEvent } from '@/services/auditService'
 import {
   dispatchUserTeamNotifications,
   hydrateNotificationPreferences,
+  protectGoogleAccountFields,
   preventSelfPrivilegeEscalation,
   syncNotificationPreferencesInput,
 } from './feature'
@@ -14,6 +15,7 @@ export const usersHooks: NonNullable<CollectionConfig['hooks']> = {
         await preventSelfPrivilegeEscalation({ data, req, originalDoc })
       }
 
+      protectGoogleAccountFields({ data, req, operation, originalDoc })
       syncNotificationPreferencesInput(data)
       return data
     },

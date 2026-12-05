@@ -183,6 +183,56 @@ export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
             'Configure real-time In-App and Email notification delivery channels for system events.',
           fields: notificationPreferenceFields,
         },
+        {
+          label: 'Connected Accounts',
+          description:
+            'Connect your Google account so you can sign in with Google or email and password.',
+          fields: [
+            {
+              name: 'googleAccountSettings',
+              type: 'ui',
+              admin: {
+                components: {
+                  Field: '@/collections/users/components/GoogleAccountSettings#GoogleAccountSettings',
+                },
+              },
+            },
+            {
+              name: 'googleAccount',
+              type: 'group',
+              admin: {
+                hidden: true,
+              },
+              access: {
+                read: async ({ req, doc, id }) => {
+                  if (!req.user?.id) return false
+                  const targetId = doc?.id ?? id
+                  if (targetId !== undefined && targetId !== null && String(targetId) === String(req.user.id)) {
+                    return true
+                  }
+                  return hasPermission(req, 'employees.view')
+                },
+                update: () => false,
+              },
+              fields: [
+                {
+                  name: 'googleId',
+                  type: 'text',
+                  unique: true,
+                  index: true,
+                },
+                {
+                  name: 'email',
+                  type: 'text',
+                },
+                {
+                  name: 'connectedAt',
+                  type: 'date',
+                },
+              ],
+            },
+          ],
+        },
       ],
     },
     {

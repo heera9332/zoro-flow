@@ -1,9 +1,28 @@
+import crypto from 'crypto'
 import type { CollectionConfig, PayloadRequest, Where } from 'payload'
 import { getRelationId, hasPermission } from '@/access/rbac'
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   deepMergePreferences,
 } from '@/constants/notificationPreferences'
+import {
+  authenticateWithGoogleProfile,
+  buildGoogleAuthorizeUrl,
+  buildOAuthStateCookieHeader,
+  connectGoogleAccountToUser,
+  disconnectGoogleAccountFromUser,
+  exchangeCodeForGoogleProfile,
+  formatGoogleConnectionStatus,
+  generatePkcePair,
+  getGoogleOAuthConfig,
+  GoogleAccountError,
+  readOAuthStateCookie,
+  resolveGoogleRedirectUri,
+  resolveRequestOrigin,
+  resolveSafeOAuthRedirect,
+  signGoogleOAuthState,
+  verifyGoogleOAuthState,
+} from '@/services/googleOAuthService'
 import {
   createBulkNotifications,
   type CreateNotificationOptions,
@@ -38,6 +57,29 @@ export async function preventSelfPrivilegeEscalation({
     if ('status' in data) {
       data.status = originalDoc.status
     }
+  }
+}
+
+/**
+ * Prevents direct mutation of `googleAccount` outside trusted OAuth service operations.
+ */
+export function protectGoogleAccountFields({
+  data,
+  req,
+  operation,
+  originalDoc,
+}: {
+  data: Record<string, unknown>
+  req: PayloadRequest
+  operation: 'create' | 'update'
+  originalDoc?: Record<string, unknown>
+}): void {
+  if (req.context?.allowGoogleAccountMutation) return
+
+  if (operation === 'update' && originalDoc && 'googleAccount' in data) {
+    data.googleAccount = originalDoc.googleAccount
+  } else if (operation === 'create' && 'googleAccount' in data) {
+    delete data.googleAccount
   }
 }
 
@@ -200,6 +242,308 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
       }))
 
       return Response.json({ docs: users, users })
+    },
+  },
+  {
+    path: '/google-connection',
+    method: 'get',
+    handler: async (req) => {
+      if (!req.user?.id) {
+        return Response.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+
+      const requestedUserId =
+        req.searchParams?.get('userId') ||
+        (typeof req.query?.userId === 'string' ? req.query.userId : '') ||
+        ''
+      const targetUserId = requestedUserId.trim() || String(req.user.id)
+      const isSelf = String(targetUserId) === String(req.user.id)
+
+      if (!isSelf) {
+        const canViewEmployees = await hasPermission(req, 'employees.view')
+        if (!canViewEmployees) {
+          return Response.json({ error: 'Forbidden' }, { status: 403 })
+        }
+      }
+
+      let targetUser: Record<string, unknown> | null = null
+      try {
+        targetUser = (await req.payload.findByID({
+          collection: 'users',
+          id: targetUserId,
+          depth: 0,
+          overrideAccess: true,
+          req,
+        })) as unknown as Record<string, unknown>
+      } catch {
+        return Response.json({ error: 'User not found' }, { status: 404 })
+      }
+
+      const canDisconnect = isSelf || (await hasPermission(req, 'employees.update'))
+
+      return Response.json({
+        ...formatGoogleConnectionStatus(targetUser),
+        isSelf,
+        canDisconnect,
+      })
+    },
+  },
+  {
+    path: '/oauth/google/authorize',
+    method: 'get',
+    handler: async (req) => {
+      const adminRoute = req.payload.config.routes?.admin || '/admin'
+      const origin = resolveRequestOrigin(req)
+      const isHttps = origin.startsWith('https://')
+
+      const rawMode =
+        req.searchParams?.get('mode') ||
+        (typeof req.query?.mode === 'string' ? req.query.mode : 'login')
+      const mode = rawMode === 'connect' ? 'connect' : 'login'
+      const rawRedirect =
+        req.searchParams?.get('redirect') ||
+        (typeof req.query?.redirect === 'string' ? req.query.redirect : undefined)
+
+      const fallbackRedirect = mode === 'connect' ? `${adminRoute}/account` : adminRoute
+      const redirectTo = resolveSafeOAuthRedirect(rawRedirect, fallbackRedirect)
+
+      const buildRedirectUrl = (path: string, params?: Record<string, string>) => {
+        const url = new URL(path, origin)
+        if (params) {
+          for (const [k, v] of Object.entries(params)) {
+            url.searchParams.set(k, v)
+          }
+        }
+        return url.toString()
+      }
+
+      const oauthConfig = getGoogleOAuthConfig()
+      if (!oauthConfig) {
+        const errTarget = mode === 'connect' ? `${adminRoute}/account` : `${adminRoute}/login`
+        return Response.redirect(buildRedirectUrl(errTarget, { googleError: 'not_configured' }), 302)
+      }
+
+      if (mode === 'connect') {
+        if (!req.user?.id) {
+          return Response.redirect(
+            buildRedirectUrl(`${adminRoute}/login`, {
+              googleError: 'unauthorized',
+              redirect: `${adminRoute}/account`,
+            }),
+            302,
+          )
+        }
+
+        const currentUser = await req.payload.findByID({
+          collection: 'users',
+          id: req.user.id,
+          depth: 0,
+          overrideAccess: true,
+          req,
+        })
+
+        if (!currentUser || currentUser.status !== 'active') {
+          return Response.redirect(
+            buildRedirectUrl(`${adminRoute}/account`, { googleError: 'account_inactive' }),
+            302,
+          )
+        }
+      }
+
+      const state = crypto.randomBytes(32).toString('hex')
+      const { codeVerifier, codeChallenge } = generatePkcePair()
+      const redirectUri = resolveGoogleRedirectUri(req, oauthConfig)
+
+      const signedState = signGoogleOAuthState(
+        {
+          state,
+          codeVerifier,
+          mode,
+          redirectTo,
+          redirectUri,
+          userId: mode === 'connect' ? String(req.user!.id) : undefined,
+        },
+        req.payload.secret,
+      )
+
+      const authorizeUrl = buildGoogleAuthorizeUrl({
+        clientId: oauthConfig.clientId,
+        redirectUri,
+        state,
+        codeChallenge,
+        loginHint: mode === 'connect' && req.user?.email ? String(req.user.email) : undefined,
+      })
+
+      const headers = new Headers({
+        Location: authorizeUrl,
+      })
+      headers.append('Set-Cookie', buildOAuthStateCookieHeader(signedState, isHttps))
+
+      return new Response(null, { status: 302, headers })
+    },
+  },
+  {
+    path: '/oauth/google/callback',
+    method: 'get',
+    handler: async (req) => {
+      const adminRoute = req.payload.config.routes?.admin || '/admin'
+      const origin = resolveRequestOrigin(req)
+      const isHttps = origin.startsWith('https://')
+      const clearCookie = buildOAuthStateCookieHeader('', isHttps, 0)
+
+      const redirectWithCookie = (path: string, params?: Record<string, string>, extraCookie?: string) => {
+        const url = new URL(path, origin)
+        if (params) {
+          for (const [k, v] of Object.entries(params)) {
+            url.searchParams.set(k, v)
+          }
+        }
+        const headers = new Headers({ Location: url.toString() })
+        headers.append('Set-Cookie', clearCookie)
+        if (extraCookie) {
+          headers.append('Set-Cookie', extraCookie)
+        }
+        return new Response(null, { status: 302, headers })
+      }
+
+      const rawStateCookie = readOAuthStateCookie(req)
+      const statePayload = verifyGoogleOAuthState(rawStateCookie, req.payload.secret)
+      const errorFallback =
+        statePayload?.mode === 'connect' ? `${adminRoute}/account` : `${adminRoute}/login`
+
+      const oauthError =
+        req.searchParams?.get('error') ||
+        (typeof req.query?.error === 'string' ? req.query.error : '')
+      if (oauthError) {
+        return redirectWithCookie(errorFallback, { googleError: 'oauth_denied' })
+      }
+
+      const code =
+        req.searchParams?.get('code') ||
+        (typeof req.query?.code === 'string' ? req.query.code : '')
+      const returnedState =
+        req.searchParams?.get('state') ||
+        (typeof req.query?.state === 'string' ? req.query.state : '')
+
+      if (!statePayload || !code || !returnedState || statePayload.state !== returnedState) {
+        return redirectWithCookie(errorFallback, { googleError: 'invalid_state' })
+      }
+
+      const oauthConfig = getGoogleOAuthConfig()
+      if (!oauthConfig) {
+        return redirectWithCookie(errorFallback, { googleError: 'not_configured' })
+      }
+
+      try {
+        const googleProfile = await exchangeCodeForGoogleProfile({
+          code,
+          codeVerifier: statePayload.codeVerifier,
+          redirectUri: statePayload.redirectUri,
+          config: oauthConfig,
+        })
+
+        if (statePayload.mode === 'connect') {
+          if (!req.user?.id || !statePayload.userId || String(req.user.id) !== statePayload.userId) {
+            return redirectWithCookie(`${adminRoute}/login`, {
+              googleError: 'unauthorized',
+              redirect: `${adminRoute}/account`,
+            })
+          }
+
+          await connectGoogleAccountToUser({
+            payload: req.payload,
+            req,
+            userId: req.user.id,
+            googleProfile,
+          })
+
+          const safeTarget = resolveSafeOAuthRedirect(statePayload.redirectTo, `${adminRoute}/account`)
+          return redirectWithCookie(safeTarget, { googleStatus: 'connected' })
+        }
+
+        const { cookie: sessionCookie } = await authenticateWithGoogleProfile({
+          payload: req.payload,
+          req,
+          googleProfile,
+        })
+
+        const safeTarget = resolveSafeOAuthRedirect(statePayload.redirectTo, adminRoute)
+        return redirectWithCookie(safeTarget, undefined, sessionCookie)
+      } catch (err) {
+        const codeValue =
+          err instanceof GoogleAccountError
+            ? err.code
+            : err instanceof Error && err.message.startsWith('google_')
+              ? err.message
+              : 'oauth_failed'
+        return redirectWithCookie(errorFallback, { googleError: codeValue })
+      }
+    },
+  },
+  {
+    path: '/oauth/google/disconnect',
+    method: 'delete',
+    handler: async (req) => {
+      if (!req.user?.id) {
+        return Response.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+
+      const actor = await req.payload.findByID({
+        collection: 'users',
+        id: req.user.id,
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })
+
+      if (!actor || actor.status !== 'active') {
+        return Response.json({ error: 'Forbidden' }, { status: 403 })
+      }
+
+      let bodyUserId = ''
+      try {
+        if (typeof req.json === 'function') {
+          const parsed = (await req.json()) as { userId?: string | number } | undefined
+          if (parsed?.userId !== undefined && parsed?.userId !== null) {
+            bodyUserId = String(parsed.userId)
+          }
+        }
+      } catch {
+        // Optional body
+      }
+
+      const requestedUserId =
+        req.searchParams?.get('userId') ||
+        (typeof req.query?.userId === 'string' ? req.query.userId : '') ||
+        bodyUserId
+
+      const targetUserId = requestedUserId.trim() || String(req.user.id)
+      const isSelf = String(targetUserId) === String(req.user.id)
+
+      if (!isSelf) {
+        const canUpdateEmployees = await hasPermission(req, 'employees.update')
+        if (!canUpdateEmployees) {
+          return Response.json({ error: 'Forbidden' }, { status: 403 })
+        }
+      }
+
+      try {
+        await disconnectGoogleAccountFromUser({
+          payload: req.payload,
+          req,
+          targetUserId,
+        })
+      } catch (err) {
+        if (err instanceof GoogleAccountError) {
+          return Response.json({ error: err.message, code: err.code }, { status: err.status })
+        }
+        throw err
+      }
+
+      return Response.json({
+        success: true,
+        ...formatGoogleConnectionStatus(null),
+      })
     },
   },
 ]
