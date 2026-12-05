@@ -9,9 +9,12 @@ import { HTML5Backend } from 'react-dnd-html5-backend'
 import './TaskKanbanBoard.scss'
 
 const TASK_CARD_TYPE = 'TASK_CARD'
+const DEFAULT_COLUMN_LIMIT = 20
+const COLUMN_LIMIT_OPTIONS = [10, 20, 50, 0] as const
 
 const ALLOWED_KANBAN_STATUSES = ['todo', 'in-progress', 'completed'] as const
 type KanbanStatus = (typeof ALLOWED_KANBAN_STATUSES)[number]
+type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 
 interface PopulatedRef {
   id: string | number
@@ -49,7 +52,35 @@ interface DragTaskItem {
 
 interface TaskKanbanBoardProps {
   hasCreatePermission: boolean
-  newDocumentURL: string
+}
+
+interface InlineTaskDraft {
+  dueDate: string
+  priority: TaskPriority
+  title: string
+}
+
+function buildUniqueTaskSlug(title: string, existingTasks: TaskRecord[]): string {
+  const base =
+    title
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/[\s_-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'task'
+
+  const existingSlugs = new Set(existingTasks.map((t) => t.slug))
+  if (!existingSlugs.has(base)) {
+    return base
+  }
+
+  let candidate = `${base}-${Date.now().toString(36).slice(-4)}`
+  let attempt = 2
+  while (existingSlugs.has(candidate)) {
+    candidate = `${base}-${Date.now().toString(36).slice(-4)}-${attempt}`
+    attempt += 1
+  }
+  return candidate
 }
 
 function appendQueryParams(params: URLSearchParams, key: string, value: unknown): void {
@@ -206,26 +237,145 @@ function KanbanCard({
   )
 }
 
+function InlineTaskComposer({
+  columnLabel,
+  isSubmitting,
+  onCancel,
+  onSubmit,
+  submitError,
+}: {
+  columnLabel: string
+  isSubmitting: boolean
+  onCancel: () => void
+  onSubmit: (draft: InlineTaskDraft) => Promise<void>
+  submitError: string | null
+}) {
+  const [title, setTitle] = useState('')
+  const [priority, setPriority] = useState<TaskPriority>('medium')
+  const [dueDate, setDueDate] = useState('')
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = title.trim()
+    if (!trimmed) {
+      setLocalError('Task title is required')
+      return
+    }
+    setLocalError(null)
+    await onSubmit({ title: trimmed, priority, dueDate })
+  }
+
+  const displayedError = localError || submitError
+
+  return (
+    <form className="task-kanban-inline-form" onSubmit={(e) => void handleSubmit(e)}>
+      <input
+        aria-label={`New task title in ${columnLabel}`}
+        autoFocus
+        className="task-kanban-inline-form__input"
+        disabled={isSubmitting}
+        maxLength={140}
+        onChange={(e) => {
+          setTitle(e.target.value)
+          if (localError) setLocalError(null)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            onCancel()
+          }
+        }}
+        placeholder={`Add task in ${columnLabel}...`}
+        type="text"
+        value={title}
+      />
+
+      <div className="task-kanban-inline-form__row">
+        <select
+          aria-label="Task priority"
+          className="task-kanban-inline-form__select"
+          disabled={isSubmitting}
+          onChange={(e) => setPriority(e.target.value as TaskPriority)}
+          value={priority}
+        >
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </select>
+
+        <input
+          aria-label="Due date"
+          className="task-kanban-inline-form__date"
+          disabled={isSubmitting}
+          onChange={(e) => setDueDate(e.target.value)}
+          type="date"
+          value={dueDate}
+        />
+      </div>
+
+      {displayedError && (
+        <div className="task-kanban-inline-form__error" role="alert">
+          {displayedError}
+        </div>
+      )}
+
+      <div className="task-kanban-inline-form__actions">
+        <button
+          className="task-kanban-inline-form__submit"
+          disabled={isSubmitting || !title.trim()}
+          type="submit"
+        >
+          {isSubmitting ? 'Adding...' : 'Add'}
+        </button>
+        <button
+          className="task-kanban-inline-form__cancel"
+          disabled={isSubmitting}
+          onClick={onCancel}
+          type="button"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function KanbanColumn({
   adminRoute,
   canEdit,
   column,
+  creatingError,
   hasCreatePermission,
-  newDocumentURL,
+  isAdding,
+  isSubmittingCreate,
+  onCancelCreate,
+  onCreateTask,
   onDropOnCard,
   onDropOnColumn,
+  onOpenCreate,
+  onShowMore,
   savingIds,
   tasks,
+  visibleLimit,
 }: {
   adminRoute: string
   canEdit: boolean
   column: KanbanColumnDef
+  creatingError: string | null
   hasCreatePermission: boolean
-  newDocumentURL: string
+  isAdding: boolean
+  isSubmittingCreate: boolean
+  onCancelCreate: () => void
+  onCreateTask: (status: KanbanStatus, draft: InlineTaskDraft) => Promise<void>
   onDropOnCard: (draggedId: string | number, targetTask: TaskRecord) => void
   onDropOnColumn: (draggedId: string | number, targetStatus: KanbanStatus) => void
+  onOpenCreate: (status: KanbanStatus) => void
+  onShowMore: (status: KanbanStatus) => void
   savingIds: Set<string>
   tasks: TaskRecord[]
+  visibleLimit: number
 }) {
   const [{ isOver }, dropRef] = useDrop<DragTaskItem, void, { isOver: boolean }>(
     () => ({
@@ -241,6 +391,9 @@ function KanbanColumn({
     }),
     [canEdit, column.value, onDropOnColumn]
   )
+
+  const visibleTasks = visibleLimit > 0 ? tasks.slice(0, visibleLimit) : tasks
+  const hiddenCount = Math.max(0, tasks.length - visibleTasks.length)
 
   return (
     <section
@@ -263,12 +416,12 @@ function KanbanColumn({
       </header>
 
       <div className="task-kanban-column__cards">
-        {tasks.length === 0 ? (
+        {visibleTasks.length === 0 && !isAdding ? (
           <div className="task-kanban-column__empty">
             {isOver ? `Drop here to move to ${column.label}` : `No tasks in ${column.label}`}
           </div>
         ) : (
-          tasks.map((task) => (
+          visibleTasks.map((task) => (
             <KanbanCard
               adminRoute={adminRoute}
               canEdit={canEdit}
@@ -279,13 +432,37 @@ function KanbanColumn({
             />
           ))
         )}
+
+        {hiddenCount > 0 && (
+          <button
+            className="task-kanban-column__show-more"
+            onClick={() => onShowMore(column.value)}
+            type="button"
+          >
+            Show {Math.min(hiddenCount, DEFAULT_COLUMN_LIMIT)} more ({hiddenCount} hidden)
+          </button>
+        )}
       </div>
 
       {hasCreatePermission && (
         <div className="task-kanban-column__footer">
-          <Link className="task-kanban-column__add-link" href={newDocumentURL} prefetch={false}>
-            <span>+ Add task</span>
-          </Link>
+          {isAdding ? (
+            <InlineTaskComposer
+              columnLabel={column.label}
+              isSubmitting={isSubmittingCreate}
+              onCancel={onCancelCreate}
+              onSubmit={(draft) => onCreateTask(column.value, draft)}
+              submitError={creatingError}
+            />
+          ) : (
+            <button
+              className="task-kanban-column__add-link"
+              onClick={() => onOpenCreate(column.value)}
+              type="button"
+            >
+              <span>+ Add task</span>
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -294,7 +471,6 @@ function KanbanColumn({
 
 export function TaskKanbanBoard({
   hasCreatePermission,
-  newDocumentURL,
 }: TaskKanbanBoardProps): React.ReactElement {
   const { permissions, user } = useAuth()
   const {
@@ -344,11 +520,21 @@ export function TaskKanbanBoard({
   }, [i18n, tasksConfig?.fields])
 
   const [tasks, setTasks] = useState<TaskRecord[]>([])
+  const [totalDocs, setTotalDocs] = useState<number>(0)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [onlyMyTasks, setOnlyMyTasks] = useState<boolean>(false)
   const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set())
   const [refreshTick, setRefreshTick] = useState<number>(0)
+  const [columnLimit, setColumnLimit] = useState<number>(DEFAULT_COLUMN_LIMIT)
+  const [columnExtraLimits, setColumnExtraLimits] = useState<Record<KanbanStatus, number>>({
+    todo: 0,
+    'in-progress': 0,
+    completed: 0,
+  })
+  const [addingColumn, setAddingColumn] = useState<KanbanStatus | null>(null)
+  const [isCreatingTask, setIsCreatingTask] = useState<boolean>(false)
+  const [creatingError, setCreatingError] = useState<string | null>(null)
 
   const queryWhere = query?.where
   const userId = user?.id
@@ -390,9 +576,11 @@ export function TaskKanbanBoard({
         if (!res.ok) {
           throw new Error(`Failed to fetch tasks (${res.status})`)
         }
-        const data = (await res.json()) as { docs?: TaskRecord[] }
+        const data = (await res.json()) as { docs?: TaskRecord[]; totalDocs?: number }
         if (!cancelled) {
-          setTasks(Array.isArray(data.docs) ? data.docs : [])
+          const docs = Array.isArray(data.docs) ? data.docs : []
+          setTasks(docs)
+          setTotalDocs(typeof data.totalDocs === 'number' ? data.totalDocs : docs.length)
           setError(null)
         }
       } catch (err: unknown) {
@@ -517,18 +705,146 @@ export function TaskKanbanBoard({
     [persistTaskMove]
   )
 
+  const handleOpenCreate = useCallback((status: KanbanStatus) => {
+    setCreatingError(null)
+    setAddingColumn(status)
+  }, [])
+
+  const handleCancelCreate = useCallback(() => {
+    setCreatingError(null)
+    setAddingColumn(null)
+  }, [])
+
+  const handleShowMoreInColumn = useCallback((status: KanbanStatus) => {
+    setColumnExtraLimits((prev) => ({
+      ...prev,
+      [status]: (prev[status] ?? 0) + DEFAULT_COLUMN_LIMIT,
+    }))
+  }, [])
+
+  const handleCreateTask = useCallback(
+    async (status: KanbanStatus, draft: InlineTaskDraft) => {
+      setIsCreatingTask(true)
+      setCreatingError(null)
+
+      const columnTasks = tasksByStatus[status] || []
+      const maxOrder = columnTasks.reduce((max, t) => Math.max(max, t.order ?? 0), 0)
+      const nextOrder = columnTasks.length === 0 ? 0 : maxOrder + 1
+
+      const payload: Record<string, unknown> = {
+        title: draft.title,
+        slug: buildUniqueTaskSlug(draft.title, tasks),
+        status,
+        priority: draft.priority,
+        order: nextOrder,
+      }
+
+      if (draft.dueDate) {
+        payload.dueDate = new Date(`${draft.dueDate}T00:00:00.000Z`).toISOString()
+      }
+      if (onlyMyTasks && userId) {
+        payload.assignee = userId
+      }
+
+      try {
+        const res = await fetch(`${apiRoute}/tasks?depth=1`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+
+        if (!res.ok) {
+          let errMsg = 'Unable to create task'
+          try {
+            const errBody = (await res.json()) as {
+              errors?: Array<{ message?: string }>
+              message?: string
+            }
+            errMsg = errBody?.errors?.[0]?.message || errBody?.message || errMsg
+          } catch {
+            // Keep fallback message
+          }
+          throw new Error(errMsg)
+        }
+
+        const result = (await res.json()) as { doc?: TaskRecord }
+        const createdTask = result?.doc
+
+        if (createdTask) {
+          setTasks((prev) => [...prev, createdTask])
+          setTotalDocs((prev) => prev + 1)
+
+          // Ensure newly created task at bottom of truncated column is visible
+          if (columnLimit > 0) {
+            const effectiveLimit = columnLimit + (columnExtraLimits[status] ?? 0)
+            if (columnTasks.length >= effectiveLimit) {
+              setColumnExtraLimits((prev) => ({
+                ...prev,
+                [status]: columnTasks.length + 1 - columnLimit,
+              }))
+            }
+          }
+        } else {
+          triggerRefresh()
+        }
+
+        setAddingColumn(null)
+        toast.success('Task created')
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Unable to create task'
+        setCreatingError(message)
+        toast.error(message)
+      } finally {
+        setIsCreatingTask(false)
+      }
+    },
+    [
+      apiRoute,
+      columnExtraLimits,
+      columnLimit,
+      onlyMyTasks,
+      tasks,
+      tasksByStatus,
+      triggerRefresh,
+      userId,
+    ]
+  )
+
   return (
     <DndProvider backend={HTML5Backend}>
       <div className="task-kanban">
         <div className="task-kanban__toolbar">
           <div className="task-kanban__toolbar-left">
             <span className="task-kanban__summary">
-              {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} across {columns.length} columns
+              {tasks.length}
+              {totalDocs > tasks.length ? ` of ${totalDocs}` : ''}{' '}
+              {tasks.length === 1 ? 'task' : 'tasks'} across {columns.length} columns
               {!canUpdateTasks && ' · Read-only'}
             </span>
           </div>
 
           <div className="task-kanban__toolbar-right">
+            <label className="task-kanban__limit-control">
+              <span className="task-kanban__limit-label">Per column</span>
+              <select
+                aria-label="Cards per column limit"
+                className="task-kanban__limit-select"
+                onChange={(e) => {
+                  const next = Number(e.target.value)
+                  setColumnLimit(Number.isFinite(next) ? next : DEFAULT_COLUMN_LIMIT)
+                  setColumnExtraLimits({ todo: 0, 'in-progress': 0, completed: 0 })
+                }}
+                value={columnLimit}
+              >
+                {COLUMN_LIMIT_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt === 0 ? 'All' : opt}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             {userId && (
               <button
                 className={
@@ -573,20 +889,34 @@ export function TaskKanbanBoard({
           </div>
         ) : (
           <div className="task-kanban__board">
-            {columns.map((column) => (
-              <KanbanColumn
-                adminRoute={adminRoute}
-                canEdit={canUpdateTasks}
-                column={column}
-                hasCreatePermission={hasCreatePermission}
-                key={column.value}
-                newDocumentURL={newDocumentURL}
-                onDropOnCard={handleDropOnCard}
-                onDropOnColumn={handleDropOnColumn}
-                savingIds={savingIds}
-                tasks={tasksByStatus[column.value] || []}
-              />
-            ))}
+            {columns.map((column) => {
+              const effectiveLimit =
+                columnLimit === 0
+                  ? 0
+                  : columnLimit + (columnExtraLimits[column.value] ?? 0)
+
+              return (
+                <KanbanColumn
+                  adminRoute={adminRoute}
+                  canEdit={canUpdateTasks}
+                  column={column}
+                  creatingError={addingColumn === column.value ? creatingError : null}
+                  hasCreatePermission={hasCreatePermission}
+                  isAdding={addingColumn === column.value}
+                  isSubmittingCreate={isCreatingTask && addingColumn === column.value}
+                  key={column.value}
+                  onCancelCreate={handleCancelCreate}
+                  onCreateTask={handleCreateTask}
+                  onDropOnCard={handleDropOnCard}
+                  onDropOnColumn={handleDropOnColumn}
+                  onOpenCreate={handleOpenCreate}
+                  onShowMore={handleShowMoreInColumn}
+                  savingIds={savingIds}
+                  tasks={tasksByStatus[column.value] || []}
+                  visibleLimit={effectiveLimit}
+                />
+              )
+            })}
           </div>
         )}
       </div>

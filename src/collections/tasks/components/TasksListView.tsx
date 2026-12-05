@@ -246,10 +246,7 @@ export function TasksListView(props: ListViewClientProps) {
             resolvedFilterOptions={resolvedFilterOptions}
           />
           <div className="tasks-mobile-switcher">{switcherElement}</div>
-          <TaskKanbanBoard
-            hasCreatePermission={Boolean(hasCreatePermission)}
-            newDocumentURL={newDocumentURL}
-          />
+          <TaskKanbanBoard hasCreatePermission={Boolean(hasCreatePermission)} />
         </Gutter>
         {AfterList}
       </div>
