@@ -42,6 +42,7 @@ export default buildConfig({
     },
     components: {
       actions: ['@/collections/notifications/components/NotificationBell#NotificationBell'],
+      beforeDashboard: ['@/components/dashboard/DashboardSummary#DashboardSummary'],
     },
   },
   collections: [

@@ -2,16 +2,9 @@
 
 ## Users
 
-add this feature - Google sign-up/sign-in
-invite feature
+- add this feature - Google sign-up/sign-in
+- invite feature
 
-## Tasks
-
-Tasks - kanban view
-  make sure user tasks status is dynamic
-    three columns | todo | in-progress | completed 
-
-  view switcher
 
 ## On dashboard page
 
