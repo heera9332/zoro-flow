@@ -705,7 +705,7 @@ export interface Task {
    * Task category
    */
   category?: (number | null) | Category;
-  status: 'todo' | 'in-progress' | 'review' | 'completed' | 'cancelled';
+  status: 'todo' | 'in-progress' | 'completed';
   priority: 'low' | 'medium' | 'high' | 'urgent';
   assignee?: (number | null) | User;
   createdBy?: (number | null) | User;

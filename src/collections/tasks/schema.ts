@@ -8,6 +8,13 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
     useAsTitle: 'title',
     group: 'Workspace',
     defaultColumns: ['title', 'status', 'priority', 'assignee', 'project', 'category', 'dueDate'],
+    components: {
+      views: {
+        list: {
+          Component: '@/collections/tasks/components/TasksListView#TasksListView',
+        },
+      },
+    },
   },
   access: {
     read: accessFor('tasks.view', 'tasks'),
@@ -77,9 +84,7 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
       options: [
         { label: 'To Do', value: 'todo' },
         { label: 'In Progress', value: 'in-progress' },
-        { label: 'Review', value: 'review' },
         { label: 'Completed', value: 'completed' },
-        { label: 'Cancelled', value: 'cancelled' },
       ],
       required: true,
       index: true,

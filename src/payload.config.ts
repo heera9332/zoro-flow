@@ -39,6 +39,9 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    components: {
+      actions: ['@/collections/notifications/components/NotificationBell#NotificationBell'],
+    },
   },
   collections: [
     Users,

@@ -7,7 +7,7 @@ export interface SeedTaskDefinition {
   description: string
   projectSlug: string
   parentTaskSlug?: string
-  status: 'todo' | 'in-progress' | 'review' | 'completed' | 'cancelled'
+  status: 'todo' | 'in-progress' | 'completed'
   priority: 'low' | 'medium' | 'high' | 'urgent'
   teamSlug: string
   assigneeEmail?: string
