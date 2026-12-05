@@ -7,6 +7,10 @@ export const resourcePolicies = {
     own: ['assignee', 'createdBy'],
     team: 'team',
   },
+  'task-series': {
+    own: ['createdBy', 'assignee'],
+    team: 'team',
+  },
   leads: {
     own: ['assignedTo', 'createdBy'],
     team: 'team',

@@ -16,6 +16,12 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
       },
     },
   },
+  indexes: [
+    {
+      unique: true,
+      fields: ['recurrence.taskSeries', 'recurrence.occurrenceKey'],
+    },
+  ],
   access: {
     read: accessFor('tasks.view', 'tasks'),
     create: async ({ req }) => hasPermission(req, 'tasks.create'),
@@ -158,6 +164,62 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
           admin: {
             width: '33%',
             readOnly: true,
+          },
+        },
+      ],
+    },
+    {
+      name: 'recurrenceEditor',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        components: {
+          Field: '@/collections/tasks/components/TaskRecurrenceField#TaskRecurrenceField',
+        },
+      },
+    },
+    {
+      name: 'recurrence',
+      type: 'group',
+      admin: {
+        position: 'sidebar',
+        description: 'Recurring task metadata',
+      },
+      fields: [
+        {
+          name: 'taskSeries',
+          type: 'relationship',
+          relationTo: 'task-series',
+          index: true,
+        },
+        {
+          name: 'occurrenceDate',
+          type: 'date',
+          admin: {
+            condition: (_, siblingData) => Boolean(siblingData?.taskSeries),
+          },
+        },
+        {
+          name: 'occurrenceKey',
+          type: 'text',
+          index: true,
+          admin: {
+            condition: (_, siblingData) => Boolean(siblingData?.taskSeries),
+          },
+        },
+        {
+          name: 'sequence',
+          type: 'number',
+          admin: {
+            condition: (_, siblingData) => Boolean(siblingData?.taskSeries),
+          },
+        },
+        {
+          name: 'isGenerated',
+          type: 'checkbox',
+          defaultValue: false,
+          admin: {
+            condition: (_, siblingData) => Boolean(siblingData?.taskSeries),
           },
         },
       ],

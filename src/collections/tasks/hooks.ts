@@ -3,6 +3,7 @@ import { getRelationId } from '@/access/rbac'
 import { applyAutoSlug } from '@/hooks/autoSlug'
 import { enforceRecordScope } from '@/hooks/enforceRecordScope'
 import { logAuditEvent } from '@/services/auditService'
+import { handleTaskCompletedRecurrence } from '@/services/taskSeriesService'
 import {
   calculateLoggedHours,
   dispatchTaskNotifications,
@@ -129,6 +130,19 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
       }
 
       await dispatchTaskNotifications({ doc, req, operation, previousDoc })
+
+      if (
+        operation === 'update' &&
+        currentStatusInfo?.slug === 'completed' &&
+        prevStatusInfo?.slug !== 'completed' &&
+        getRelationId(doc.recurrence?.taskSeries)
+      ) {
+        await handleTaskCompletedRecurrence({
+          payload: req.payload,
+          req,
+          completedTask: doc,
+        })
+      }
     },
   ],
   afterDelete: [

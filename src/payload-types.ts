@@ -75,6 +75,7 @@ export interface Config {
     teams: Team;
     projects: Project;
     tasks: Task;
+    'task-series': TaskSeries;
     'task-statuses': TaskStatus;
     'note-folders': NoteFolder;
     notes: Note;
@@ -106,6 +107,7 @@ export interface Config {
     teams: TeamsSelect<false> | TeamsSelect<true>;
     projects: ProjectsSelect<false> | ProjectsSelect<true>;
     tasks: TasksSelect<false> | TasksSelect<true>;
+    'task-series': TaskSeriesSelect<false> | TaskSeriesSelect<true>;
     'task-statuses': TaskStatusesSelect<false> | TaskStatusesSelect<true>;
     'note-folders': NoteFoldersSelect<false> | NoteFoldersSelect<true>;
     notes: NotesSelect<false> | NotesSelect<true>;
@@ -127,8 +129,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'payload-jobs-stats': PayloadJobsStat;
+  };
+  globalsSelect: {
+    'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
@@ -137,6 +143,7 @@ export interface Config {
   jobs: {
     tasks: {
       logAuditEvent: TaskLogAuditEvent;
+      generateRecurringTasks: TaskGenerateRecurringTasks;
       inline: {
         input: unknown;
         output: unknown;
@@ -771,6 +778,16 @@ export interface Task {
   dueDate?: string | null;
   completedAt?: string | null;
   /**
+   * Recurring task metadata
+   */
+  recurrence?: {
+    taskSeries?: (number | null) | TaskSeries;
+    occurrenceDate?: string | null;
+    occurrenceKey?: string | null;
+    sequence?: number | null;
+    isGenerated?: boolean | null;
+  };
+  /**
    * Estimated hours to complete
    */
   estimatedHours?: number | null;
@@ -829,6 +846,42 @@ export interface TaskStatus {
    * System statuses cannot be deleted or have their slug changed
    */
   isSystem?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "task-series".
+ */
+export interface TaskSeries {
+  id: number;
+  title: string;
+  /**
+   * Original task used as the template for future occurrences.
+   */
+  sourceTask: number | Task;
+  repeatType: 'scheduled' | 'after-completion';
+  /**
+   * iCalendar RRULE (e.g. FREQ=WEEKLY;INTERVAL=1;BYDAY=MO), used for scheduled repetition.
+   */
+  recurrenceRule?: string | null;
+  timezone: string;
+  startDate: string;
+  endType?: ('never' | 'date' | 'count') | null;
+  endDate?: string | null;
+  occurrenceLimit?: number | null;
+  startDateShiftDays?: number | null;
+  dueDateShiftDays?: number | null;
+  isActive?: boolean | null;
+  generatedCount?: number | null;
+  lastGeneratedAt?: string | null;
+  nextOccurrenceDate?: string | null;
+  /**
+   * Team scope inherited from the source task.
+   */
+  team?: (number | null) | Team;
+  assignee?: (number | null) | User;
+  createdBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -1213,7 +1266,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'logAuditEvent';
+        taskSlug: 'inline' | 'logAuditEvent' | 'generateRecurringTasks';
         taskID: string;
         input?:
           | {
@@ -1246,10 +1299,19 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'logAuditEvent') | null;
+  taskSlug?: ('inline' | 'logAuditEvent' | 'generateRecurringTasks') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1291,6 +1353,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'tasks';
         value: number | Task;
+      } | null)
+    | ({
+        relationTo: 'task-series';
+        value: number | TaskSeries;
       } | null)
     | ({
         relationTo: 'task-statuses';
@@ -1810,6 +1876,15 @@ export interface TasksSelect<T extends boolean = true> {
   startDate?: T;
   dueDate?: T;
   completedAt?: T;
+  recurrence?:
+    | T
+    | {
+        taskSeries?: T;
+        occurrenceDate?: T;
+        occurrenceKey?: T;
+        sequence?: T;
+        isGenerated?: T;
+      };
   estimatedHours?: T;
   loggedHours?: T;
   order?: T;
@@ -1824,6 +1899,32 @@ export interface TasksSelect<T extends boolean = true> {
         note?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "task-series_select".
+ */
+export interface TaskSeriesSelect<T extends boolean = true> {
+  title?: T;
+  sourceTask?: T;
+  repeatType?: T;
+  recurrenceRule?: T;
+  timezone?: T;
+  startDate?: T;
+  endType?: T;
+  endDate?: T;
+  occurrenceLimit?: T;
+  startDateShiftDays?: T;
+  dueDateShiftDays?: T;
+  isActive?: T;
+  generatedCount?: T;
+  lastGeneratedAt?: T;
+  nextOccurrenceDate?: T;
+  team?: T;
+  assignee?: T;
+  createdBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2060,6 +2161,7 @@ export interface PayloadJobsSelect<T extends boolean = true> {
   queue?: T;
   waitUntil?: T;
   processing?: T;
+  meta?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2097,6 +2199,34 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats".
+ */
+export interface PayloadJobsStat {
+  id: number;
+  stats?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats_select".
+ */
+export interface PayloadJobsStatsSelect<T extends boolean = true> {
+  stats?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -2129,6 +2259,19 @@ export interface TaskLogAuditEvent {
   };
   output: {
     auditLogId?: string | null;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskGenerateRecurringTasks".
+ */
+export interface TaskGenerateRecurringTasks {
+  input: {
+    asOfDate?: string | null;
+  };
+  output: {
+    processedSeries: number;
+    createdTasks: number;
   };
 }
 /**

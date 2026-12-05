@@ -22,12 +22,14 @@ import {
   RolePermissions,
   Roles,
   Tags,
+  TaskSeries,
   TaskStatuses,
   Tasks,
   Teams,
   Users,
 } from './collections'
 import { defaultLexical } from './fields/defaultLexical'
+import { generateRecurringTasksJob } from './jobs/generateRecurringTasksJob'
 import { logAuditTask } from './jobs/logAuditTask'
 
 const filename = fileURLToPath(import.meta.url)
@@ -58,6 +60,7 @@ export default buildConfig({
     Teams,
     Projects,
     Tasks,
+    TaskSeries,
     TaskStatuses,
     NoteFolders,
     Notes,
@@ -97,7 +100,7 @@ export default buildConfig({
     },
   }),
   jobs: {
-    tasks: [logAuditTask],
+    tasks: [logAuditTask, generateRecurringTasksJob],
     autoRun: [
       {
         queue: 'audit-logs',

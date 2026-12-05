@@ -5,6 +5,10 @@
 - add this feature - Google sign-up/sign-in
 - invite feature
 
+## Tasks
+
+- Task repeat feature
+
 
 ## On dashboard page
 
@@ -21,3 +25,8 @@ Summary - dashboard-tasks, teams, projects
 - folder and notes - separate folder schema with nested folder
 - notes default is private
 - notes sharing the plateform members
+
+## Emails
+
+- notifications send on emails if settings enabled
+- 
