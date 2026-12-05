@@ -617,6 +617,10 @@ export interface Project {
    * Project tags / labels
    */
   tags?: (number | Tag)[] | null;
+  /**
+   * Project attachments (files, images, documents)
+   */
+  attachments?: (number | Media)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1582,6 +1586,7 @@ export interface ProjectsSelect<T extends boolean = true> {
   budget?: T;
   progress?: T;
   tags?: T;
+  attachments?: T;
   updatedAt?: T;
   createdAt?: T;
 }

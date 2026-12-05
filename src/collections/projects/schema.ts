@@ -180,6 +180,15 @@ export const projectsSchema: Omit<CollectionConfig, 'hooks'> = {
         description: 'Project tags / labels',
       },
     },
+    {
+      name: 'attachments',
+      type: 'relationship',
+      relationTo: 'media',
+      hasMany: true,
+      admin: {
+        description: 'Project attachments (files, images, documents)',
+      },
+    },
   ],
   timestamps: true,
 }
