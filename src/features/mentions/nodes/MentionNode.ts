@@ -45,13 +45,6 @@ export class MentionNode extends TextNode {
   createDOM(config: EditorConfig): HTMLElement {
     const dom = super.createDOM(config)
     dom.className = 'lexical-mention'
-    dom.style.backgroundColor = 'var(--theme-elevation-150, #e2e8f0)'
-    dom.style.color = 'var(--theme-primary-700, #2563eb)'
-    dom.style.fontWeight = '500'
-    dom.style.padding = '1px 5px'
-    dom.style.borderRadius = '4px'
-    dom.style.display = 'inline-block'
-    dom.style.cursor = 'pointer'
     dom.setAttribute('data-user-id', String(this.__userId))
     dom.setAttribute('data-mention-name', this.__mentionName)
     return dom

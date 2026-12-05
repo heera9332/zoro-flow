@@ -30,6 +30,13 @@ interface UserRecord {
   email: string
 }
 
+function matchesUserQuery(user: UserRecord, query: string): boolean {
+  if (!query) return true
+  const nameMatch = user.displayName?.toLowerCase().includes(query)
+  const emailMatch = user.email.toLowerCase().includes(query)
+  return Boolean(nameMatch || emailMatch)
+}
+
 /**
  * Fetch mention-compatible users with fallback.
  * Primary: /api/users/mention-search?query=...
@@ -83,44 +90,56 @@ export function MentionsPlugin(): React.ReactElement | null {
   const [queryString, setQueryString] = useState<string | null>(null)
   const [initialUsers, setInitialUsers] = useState<UserRecord[]>([])
   const [searchResults, setSearchResults] = useState<UserRecord[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(false)
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true)
+  const [isSearching, setIsSearching] = useState<boolean>(false)
   const abortControllerRef = useRef<AbortController | null>(null)
 
   // 1. Fetch initial users list on mount for immediate availability
   useEffect(() => {
     let isMounted = true
+    const controller = new AbortController()
+
     async function loadInitial() {
       try {
-        const users = await fetchMentionUsers('')
-        if (isMounted && users.length) {
+        const users = await fetchMentionUsers('', controller.signal)
+        if (isMounted) {
           setInitialUsers(users)
         }
       } catch {
-        // Silently ignore in non-browser or test context
+        // Silently ignore in non-browser or aborted context
+      } finally {
+        if (isMounted) {
+          setIsInitialLoading(false)
+        }
       }
     }
+
     void loadInitial()
     return () => {
       isMounted = false
+      controller.abort()
+    }
+  }, [])
+
+  const handleQueryChange = useCallback((nextQuery: string | null) => {
+    setQueryString(nextQuery)
+    if (!nextQuery?.trim()) {
+      abortControllerRef.current?.abort()
+      setIsSearching(false)
     }
   }, [])
 
   // 2. Debounced search effect when user types after '@'
   useEffect(() => {
-    if (queryString === null) {
-      return
-    }
+    const trimmed = queryString?.trim() ?? ''
 
-    const trimmed = queryString.trim()
-
-    // If query is empty, no server search needed (initialUsers covers it)
     if (!trimmed) {
       return
     }
 
     // Debounce 250ms
     const timer = setTimeout(() => {
-      setIsLoading(true)
+      setIsSearching(true)
       abortControllerRef.current?.abort()
       const controller = new AbortController()
       abortControllerRef.current = controller
@@ -128,11 +147,11 @@ export function MentionsPlugin(): React.ReactElement | null {
       fetchMentionUsers(trimmed, controller.signal)
         .then((results) => {
           setSearchResults(results)
-          setIsLoading(false)
+          setIsSearching(false)
         })
         .catch((err: unknown) => {
           if ((err as Error)?.name !== 'AbortError') {
-            setIsLoading(false)
+            setIsSearching(false)
           }
         })
     }, 250)
@@ -148,30 +167,22 @@ export function MentionsPlugin(): React.ReactElement | null {
     minLength: 0,
   })
 
-  // 3. Memoized options: combine server results with instant local filtering
+  // 3. Memoized options: combine filtered server results with instant local filtering
   const options = useMemo(() => {
     const q = queryString ? queryString.toLowerCase().trim() : ''
     const pool = new Map<string | number, UserRecord>()
 
-    // Priority 1: Add server search results
     if (q) {
       for (const u of searchResults) {
-        pool.set(u.id, u)
+        if (matchesUserQuery(u, q)) {
+          pool.set(u.id, u)
+        }
       }
     }
 
-    // Priority 2: Add locally matched initial users (zero-latency feedback)
     for (const u of initialUsers) {
-      if (!pool.has(u.id)) {
-        if (!q) {
-          pool.set(u.id, u)
-        } else {
-          const nameMatch = u.displayName?.toLowerCase().includes(q)
-          const emailMatch = u.email.toLowerCase().includes(q)
-          if (nameMatch || emailMatch) {
-            pool.set(u.id, u)
-          }
-        }
+      if (!pool.has(u.id) && matchesUserQuery(u, q)) {
+        pool.set(u.id, u)
       }
     }
 
@@ -203,9 +214,12 @@ export function MentionsPlugin(): React.ReactElement | null {
     [editor]
   )
 
+  const isLoading = isSearching || (isInitialLoading && queryString !== null)
+
   return (
     <LexicalTypeaheadMenuPlugin<MentionOption>
-      onQueryChange={setQueryString}
+      anchorClassName="mention-typeahead-anchor"
+      onQueryChange={handleQueryChange}
       onSelectOption={onSelectOption}
       triggerFn={checkForTriggerMatch}
       options={options}
@@ -213,149 +227,69 @@ export function MentionsPlugin(): React.ReactElement | null {
         anchorElementRef,
         { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }
       ) => {
-        if (!anchorElementRef.current || (options.length === 0 && !isLoading && !queryString)) {
+        if (!anchorElementRef.current || queryString === null) {
           return null
         }
 
         return ReactDOM.createPortal(
-          <div
-            className="mention-typeahead-popup"
-            style={{
-              backgroundColor: 'var(--theme-elevation-50, #ffffff)',
-              border: '1px solid var(--theme-elevation-200, #cbd5e1)',
-              borderRadius: '8px',
-              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
-              padding: '4px',
-              minWidth: '240px',
-              maxWidth: '340px',
-              maxHeight: '260px',
-              overflowY: 'auto',
-              zIndex: 99999,
-            }}
-          >
-            <div
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                color: 'var(--theme-elevation-400, #94a3b8)',
-                padding: '4px 8px 6px 8px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
+          <div className="mention-typeahead-popup">
+            <div className="mention-typeahead-popup__header">
               <span>Mention User</span>
               {isLoading && (
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 500,
-                    textTransform: 'none',
-                    color: 'var(--theme-primary-500, #3b82f6)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
-                >
-                  Searching...
-                </span>
+                <span className="mention-typeahead-popup__loading">Searching...</span>
               )}
             </div>
 
             {options.length === 0 ? (
-              <div
-                style={{
-                  padding: '12px 8px',
-                  textAlign: 'center',
-                  fontSize: '12px',
-                  color: 'var(--theme-elevation-500, #64748b)',
-                }}
-              >
+              <div className="mention-typeahead-popup__empty">
                 {isLoading ? 'Searching users...' : 'No users found'}
               </div>
             ) : (
-              <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+              <ul
+                aria-label="Mention user"
+                className="mention-typeahead-popup__list"
+                role="listbox"
+              >
                 {options.map((option, i) => {
                   const isSelected = selectedIndex === i
                   return (
-                    <li
-                      key={option.key}
-                      tabIndex={-1}
-                      ref={option.setRefElement}
-                      role="option"
-                      aria-selected={isSelected}
-                      style={{
-                        padding: '6px 8px',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        backgroundColor: isSelected
-                          ? 'var(--theme-elevation-150, #f1f5f9)'
-                          : 'transparent',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        transition: 'background-color 0.1s ease',
-                      }}
-                      onClick={() => {
-                        setHighlightedIndex(i)
-                        selectOptionAndCleanUp(option)
-                      }}
-                      onMouseEnter={() => {
-                        setHighlightedIndex(i)
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: '24px',
-                          height: '24px',
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--theme-primary-500, #3b82f6)',
-                          color: '#ffffff',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          flexShrink: 0,
+                    <li key={option.key} role="presentation">
+                      <button
+                        aria-selected={isSelected}
+                        className={
+                          isSelected
+                            ? 'mention-typeahead-popup__item mention-typeahead-popup__item--selected'
+                            : 'mention-typeahead-popup__item'
+                        }
+                        onClick={() => {
+                          setHighlightedIndex(i)
+                          selectOptionAndCleanUp(option)
                         }}
-                      >
-                        {option.name.charAt(0).toUpperCase()}
-                      </span>
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          minWidth: 0,
+                        onMouseDown={(e) => {
+                          e.preventDefault()
                         }}
+                        onMouseEnter={() => {
+                          setHighlightedIndex(i)
+                        }}
+                        ref={option.setRefElement}
+                        role="option"
+                        tabIndex={-1}
+                        type="button"
                       >
-                        <span
-                          style={{
-                            fontWeight: 600,
-                            fontSize: '13px',
-                            color: 'var(--theme-elevation-800, #1e293b)',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          @{option.name}
+                        <span aria-hidden="true" className="mention-typeahead-popup__avatar">
+                          {option.name.charAt(0).toUpperCase()}
                         </span>
-                        {option.email && (
-                          <span
-                            style={{
-                              fontSize: '11px',
-                              color: 'var(--theme-elevation-500, #64748b)',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            {option.email}
+                        <div className="mention-typeahead-popup__meta">
+                          <span className="mention-typeahead-popup__name">
+                            @{option.name}
                           </span>
-                        )}
-                      </div>
+                          {option.email && (
+                            <span className="mention-typeahead-popup__email">
+                              {option.email}
+                            </span>
+                          )}
+                        </div>
+                      </button>
                     </li>
                   )
                 })}
