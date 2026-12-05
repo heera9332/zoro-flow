@@ -74,6 +74,7 @@ export interface Config {
     teams: Team;
     projects: Project;
     tasks: Task;
+    'task-statuses': TaskStatus;
     categories: Category;
     tags: Tag;
     comments: Comment;
@@ -101,6 +102,7 @@ export interface Config {
     teams: TeamsSelect<false> | TeamsSelect<true>;
     projects: ProjectsSelect<false> | ProjectsSelect<true>;
     tasks: TasksSelect<false> | TasksSelect<true>;
+    'task-statuses': TaskStatusesSelect<false> | TaskStatusesSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
@@ -750,6 +752,33 @@ export interface Task {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "task-statuses".
+ */
+export interface TaskStatus {
+  id: number;
+  name: string;
+  slug: string;
+  /**
+   * Display order for Kanban columns
+   */
+  order: number;
+  /**
+   * Whether this status column is shown on the Kanban board
+   */
+  isVisible?: boolean | null;
+  /**
+   * Hex color for column indicator dot (e.g. #22C55E)
+   */
+  color?: string | null;
+  /**
+   * System statuses cannot be deleted or have their slug changed
+   */
+  isSystem?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "comments".
  */
 export interface Comment {
@@ -1142,6 +1171,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'tasks';
         value: number | Task;
+      } | null)
+    | ({
+        relationTo: 'task-statuses';
+        value: number | TaskStatus;
       } | null)
     | ({
         relationTo: 'categories';
@@ -1634,6 +1667,20 @@ export interface TasksSelect<T extends boolean = true> {
         note?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "task-statuses_select".
+ */
+export interface TaskStatusesSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  order?: T;
+  isVisible?: T;
+  color?: T;
+  isSystem?: T;
   updatedAt?: T;
   createdAt?: T;
 }

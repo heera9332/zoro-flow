@@ -167,7 +167,7 @@
     top: calc(100% + 6px);
     right: 0;
     z-index: 30;
-    width: 268px;
+    width: 296px;
     padding: 12px;
     border-radius: var(--style-radius-m);
     border: 1px solid var(--theme-elevation-200);
@@ -252,6 +252,40 @@
   &__columns-item-count {
     font-size: 11px;
     color: var(--theme-elevation-600);
+  }
+
+  &__columns-order-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  &__columns-step-btn {
+    all: unset;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: var(--style-radius-s);
+    color: var(--theme-elevation-650);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--theme-elevation-100);
+      color: var(--theme-text);
+    }
+
+    &:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      outline: var(--accessibility-outline);
+    }
   }
 
   &__columns-remove-btn {
@@ -374,6 +408,15 @@
     background: var(--theme-success-50);
   }
 
+  &--col-dragging {
+    opacity: 0.45;
+  }
+
+  &--col-drop-target {
+    border-left: 3px solid var(--theme-success-500);
+    box-shadow: -2px 0 0 var(--theme-success-400);
+  }
+
   &__header {
     display: flex;
     align-items: center;
@@ -383,6 +426,19 @@
     background: var(--theme-input-bg);
     border-top-left-radius: var(--style-radius-m);
     border-top-right-radius: var(--style-radius-m);
+
+    &--draggable {
+      cursor: grab;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+  }
+
+  &__grip-icon {
+    color: var(--theme-elevation-450);
+    flex-shrink: 0;
   }
 
   &__title-wrap {

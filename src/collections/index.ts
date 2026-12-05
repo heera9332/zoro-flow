@@ -10,6 +10,7 @@ export { Projects } from './projects'
 export { RolePermissions } from './role-permissions'
 export { Roles } from './roles'
 export { Tags } from './tags'
+export { TaskStatuses } from './task-statuses'
 export { Tasks } from './tasks'
 export { Teams } from './teams'
 export {

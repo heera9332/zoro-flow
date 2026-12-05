@@ -5,8 +5,8 @@ import { FieldLabel, SelectInput, useConfig, useField } from '@payloadcms/ui'
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   DEFAULT_TASK_COLUMNS,
-  KANBAN_PREFERENCES_KEY,
   type KanbanColumnConfig,
+  type TaskStatusDoc,
 } from '../constants'
 
 export function TaskStatusField(props: TextFieldClientProps): React.ReactElement {
@@ -18,30 +18,37 @@ export function TaskStatusField(props: TextFieldClientProps): React.ReactElement
     },
   } = useConfig()
 
-  const [savedColumns, setSavedColumns] = useState<KanbanColumnConfig[]>(DEFAULT_TASK_COLUMNS)
+  const [columns, setColumns] = useState<KanbanColumnConfig[]>(DEFAULT_TASK_COLUMNS)
 
   useEffect(() => {
     let cancelled = false
 
-    const loadColumns = async () => {
+    const loadStatuses = async () => {
       try {
-        const res = await fetch(`${apiRoute}/payload-preferences/${KANBAN_PREFERENCES_KEY}`, {
+        const res = await fetch(`${apiRoute}/task-statuses?sort=order&limit=100`, {
           credentials: 'include',
         })
         if (!res.ok) return
-        const data = (await res.json()) as {
-          value?: { columns?: KanbanColumnConfig[] }
-        }
-        const cols = data?.value?.columns
-        if (!cancelled && Array.isArray(cols) && cols.length > 0) {
-          setSavedColumns(cols)
+        const data = (await res.json()) as { docs?: TaskStatusDoc[] }
+        if (!cancelled && Array.isArray(data?.docs) && data.docs.length > 0) {
+          setColumns(
+            data.docs.map((doc, idx) => ({
+              id: doc.id,
+              label: doc.name,
+              value: doc.slug,
+              order: typeof doc.order === 'number' ? doc.order : idx,
+              visible: doc.isVisible !== false,
+              color: doc.color || '#64748B',
+              isDefault: Boolean(doc.isSystem),
+            }))
+          )
         }
       } catch {
-        // Ignore preference fetch failure and use default columns
+        // Fallback to default columns when offline/unseeded
       }
     }
 
-    void loadColumns()
+    void loadStatuses()
     return () => {
       cancelled = true
     }
@@ -49,12 +56,14 @@ export function TaskStatusField(props: TextFieldClientProps): React.ReactElement
 
   const options = useMemo(() => {
     const map = new Map<string, string>()
-    for (const col of DEFAULT_TASK_COLUMNS) {
-      map.set(col.value, col.label)
-    }
-    for (const col of savedColumns) {
-      if (col?.value && col?.label) {
+    for (const col of columns) {
+      if (col.value && col.label) {
         map.set(col.value, col.label)
+      }
+    }
+    for (const def of DEFAULT_TASK_COLUMNS) {
+      if (!map.has(def.value)) {
+        map.set(def.value, def.label)
       }
     }
     if (value && !map.has(value)) {
@@ -65,7 +74,7 @@ export function TaskStatusField(props: TextFieldClientProps): React.ReactElement
       label,
       value: val,
     }))
-  }, [savedColumns, value])
+  }, [columns, value])
 
   return (
     <div className="field-type text">

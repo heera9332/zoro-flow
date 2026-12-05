@@ -7,6 +7,7 @@ import { seedUsers } from './seedUsers'
 import { seedCategories } from './seedCategories'
 import { seedTags } from './seedTags'
 import { seedProjects } from './seedProjects'
+import { seedTaskStatuses } from './seedTaskStatuses'
 import { seedTasks } from './seedTasks'
 import { seedComments } from './seedComments'
 import { seedNotifications } from './seedNotifications'
@@ -20,6 +21,7 @@ export async function seedAll(payload: Payload): Promise<{
   categories: Record<string, string | number>
   tags: Record<string, string | number>
   projects: Record<string, string | number>
+  taskStatuses: Record<string, string | number>
   tasks: Record<string, string | number>
   comments: Record<string, string | number>
   notificationCategories: Record<string, string | number>
@@ -57,6 +59,11 @@ export async function seedAll(payload: Payload): Promise<{
   payload.logger.info('Seeding default projects...')
   const projectDocs = await seedProjects(payload, teamDocs, userDocs, categoryDocs, tagDocs)
   payload.logger.info(`✓ Seeded ${Object.keys(projectDocs).length} sample projects.`)
+
+  // 6.5 Seed Default Task Statuses
+  payload.logger.info('Seeding default task statuses...')
+  const taskStatusDocs = await seedTaskStatuses(payload)
+  payload.logger.info(`✓ Seeded ${Object.keys(taskStatusDocs).length} default task statuses.`)
 
   // 7. Seed Tasks
   payload.logger.info('Seeding default tasks...')
@@ -106,6 +113,7 @@ export async function seedAll(payload: Payload): Promise<{
         categories: Object.keys(categoryDocs),
         tags: Object.keys(tagDocs),
         projects: Object.keys(projectDocs),
+        taskStatuses: Object.keys(taskStatusDocs),
         tasks: Object.keys(taskDocs),
         comments: Object.keys(commentDocs),
         notificationCategories: Object.keys(notifCategoryDocs),
@@ -128,6 +136,7 @@ export async function seedAll(payload: Payload): Promise<{
     categories: categoryDocs,
     tags: tagDocs,
     projects: projectDocs,
+    taskStatuses: taskStatusDocs,
     tasks: taskDocs,
     comments: commentDocs,
     notificationCategories: notifCategoryDocs,
