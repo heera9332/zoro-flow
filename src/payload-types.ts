@@ -76,6 +76,8 @@ export interface Config {
     projects: Project;
     tasks: Task;
     'task-statuses': TaskStatus;
+    'note-folders': NoteFolder;
+    notes: Note;
     categories: Category;
     tags: Tag;
     comments: Comment;
@@ -105,6 +107,8 @@ export interface Config {
     projects: ProjectsSelect<false> | ProjectsSelect<true>;
     tasks: TasksSelect<false> | TasksSelect<true>;
     'task-statuses': TaskStatusesSelect<false> | TaskStatusesSelect<true>;
+    'note-folders': NoteFoldersSelect<false> | NoteFoldersSelect<true>;
+    notes: NotesSelect<false> | NotesSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
@@ -830,6 +834,67 @@ export interface TaskStatus {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "note-folders".
+ */
+export interface NoteFolder {
+  id: number;
+  name: string;
+  /**
+   * Optional parent folder for nested folder organization.
+   */
+  parent?: (number | null) | NoteFolder;
+  description?: string | null;
+  color?: ('slate' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet') | null;
+  owner: number | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notes".
+ */
+export interface Note {
+  id: number;
+  title: string;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Optional folder (supports nested folders).
+   */
+  folder?: (number | null) | NoteFolder;
+  /**
+   * Notes are private by default. Switch to Shared to collaborate with selected platform members.
+   */
+  visibility: 'private' | 'shared';
+  /**
+   * Platform members who can view this note.
+   */
+  sharedWith?: (number | User)[] | null;
+  /**
+   * Optional subset of shared members who can also edit title and content.
+   */
+  sharedWithEdit?: (number | User)[] | null;
+  pinned?: boolean | null;
+  tags?: (number | Tag)[] | null;
+  owner: number | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "comments".
  */
 export interface Comment {
@@ -1230,6 +1295,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'task-statuses';
         value: number | TaskStatus;
+      } | null)
+    | ({
+        relationTo: 'note-folders';
+        value: number | NoteFolder;
+      } | null)
+    | ({
+        relationTo: 'notes';
+        value: number | Note;
       } | null)
     | ({
         relationTo: 'categories';
@@ -1765,6 +1838,36 @@ export interface TaskStatusesSelect<T extends boolean = true> {
   isVisible?: T;
   color?: T;
   isSystem?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "note-folders_select".
+ */
+export interface NoteFoldersSelect<T extends boolean = true> {
+  name?: T;
+  parent?: T;
+  description?: T;
+  color?: T;
+  owner?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notes_select".
+ */
+export interface NotesSelect<T extends boolean = true> {
+  title?: T;
+  content?: T;
+  folder?: T;
+  visibility?: T;
+  sharedWith?: T;
+  sharedWithEdit?: T;
+  pinned?: T;
+  tags?: T;
+  owner?: T;
   updatedAt?: T;
   createdAt?: T;
 }
