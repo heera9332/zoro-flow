@@ -3,7 +3,7 @@ import config from '@/payload.config'
 import { describe, it, beforeAll, expect } from 'vitest'
 import { seedAll } from '@/seed/index'
 import { createLexicalContent, createLexicalWithMention } from '@/fields/defaultLexical'
-import { Notifications } from '@/collections/Notifications'
+import { Notifications } from '@/collections/notifications'
 
 let payload: Payload
 

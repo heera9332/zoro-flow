@@ -6,21 +6,23 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
-import { Users } from './collections/Users'
-import { Media } from './collections/Media'
-import { Roles } from './collections/Roles'
-import { Permissions } from './collections/Permissions'
-import { RolePermissions } from './collections/RolePermissions'
-import { Teams } from './collections/Teams'
-import { AuditLogs } from './collections/AuditLogs'
-import { Projects } from './collections/Projects'
-import { Tasks } from './collections/Tasks'
-import { Comments } from './collections/Comments'
-import { Categories } from './collections/Categories'
-import { Tags } from './collections/Tags'
-import { Notifications } from './collections/Notifications'
-import { NotificationTemplateCategories } from './collections/NotificationTemplateCategories'
-import { NotificationTemplates } from './collections/NotificationTemplates'
+import {
+  AuditLogs,
+  Categories,
+  Comments,
+  Media,
+  NotificationTemplateCategories,
+  NotificationTemplates,
+  Notifications,
+  Permissions,
+  Projects,
+  RolePermissions,
+  Roles,
+  Tags,
+  Tasks,
+  Teams,
+  Users,
+} from './collections'
 import { defaultLexical } from './fields/defaultLexical'
 import { logAuditTask } from './jobs/logAuditTask'
 

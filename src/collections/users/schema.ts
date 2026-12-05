@@ -1,0 +1,198 @@
+import type { CollectionConfig, Field } from 'payload'
+import { accessFor, hasPermission } from '@/access/rbac'
+import { NOTIFICATION_CATEGORIES } from '@/constants/notificationPreferences'
+
+const createPreferenceItem = (
+  name: string,
+  label: string,
+  description?: string
+): Field => ({
+  type: 'group',
+  name,
+  label,
+  admin: description ? { description } : undefined,
+  fields: [
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'inApp',
+          label: 'In-App',
+          type: 'checkbox',
+          defaultValue: true,
+          admin: {
+            width: '50%',
+          },
+        },
+        {
+          name: 'email',
+          label: 'Email',
+          type: 'checkbox',
+          defaultValue: true,
+          admin: {
+            width: '50%',
+          },
+        },
+      ],
+    },
+  ],
+})
+
+const createCategoryCollapsible = (
+  name: string,
+  label: string,
+  description: string,
+  items: Array<{ key: string; label: string; description: string }>
+): Field => ({
+  type: 'collapsible',
+  label,
+  admin: {
+    initCollapsed: false,
+    description,
+  },
+  fields: [
+    {
+      type: 'group',
+      name,
+      label: false,
+      fields: items.map((item) =>
+        createPreferenceItem(item.key, item.label, item.description)
+      ),
+    },
+  ],
+})
+
+const notificationPreferenceFields: Field[] = NOTIFICATION_CATEGORIES.map((category) =>
+  createCategoryCollapsible(
+    category.key,
+    category.label,
+    category.description,
+    category.items
+  )
+)
+
+export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
+  slug: 'users',
+  auth: true,
+  admin: {
+    useAsTitle: 'email',
+    defaultColumns: ['email', 'displayName', 'status', 'roles', 'createdAt'],
+  },
+  access: {
+    read: accessFor('employees.view', undefined, true),
+    create: async ({ req }) => {
+      const count = await req.payload.count({
+        collection: 'users',
+        overrideAccess: true,
+      })
+      if (count.totalDocs === 0) return true
+      return hasPermission(req, 'employees.create')
+    },
+    update: async ({ req, id }) => {
+      if (!req.user?.id) return false
+      if (id && String(id) === String(req.user.id)) return true
+      return hasPermission(req, 'employees.update')
+    },
+    delete: accessFor('employees.delete'),
+  },
+  fields: [
+    {
+      name: 'displayName',
+      label: 'Display Name',
+      type: 'text',
+    },
+    {
+      name: 'roles',
+      type: 'relationship',
+      relationTo: 'roles',
+      hasMany: true,
+      required: true,
+      admin: {
+        position: 'sidebar',
+      },
+      access: {
+        update: async ({ req }) => hasPermission(req, 'roles.manage_permissions'),
+      },
+    },
+    {
+      name: 'teams',
+      type: 'relationship',
+      relationTo: 'teams',
+      hasMany: true,
+      admin: {
+        position: 'sidebar',
+      },
+      access: {
+        update: async ({ req }) => hasPermission(req, 'roles.manage_permissions'),
+      },
+    },
+    {
+      name: 'status',
+      type: 'select',
+      defaultValue: 'active',
+      options: [
+        { label: 'Active', value: 'active' },
+        { label: 'Inactive', value: 'inactive' },
+        { label: 'Suspended', value: 'suspended' },
+      ],
+      required: true,
+      admin: {
+        position: 'sidebar',
+      },
+      access: {
+        update: async ({ req }) => hasPermission(req, 'roles.manage_permissions'),
+      },
+    },
+    {
+      name: 'manager',
+      type: 'relationship',
+      relationTo: 'users',
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          label: 'Profile',
+          fields: [
+            {
+              type: 'group',
+              name: 'profile',
+              label: 'Profile',
+              fields: [
+                { name: 'firstName', type: 'text' },
+                { name: 'lastName', type: 'text' },
+                {
+                  name: 'avatar',
+                  type: 'upload',
+                  relationTo: 'media',
+                },
+                {
+                  name: 'phone',
+                  type: 'text',
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'Notification Preferences',
+          description:
+            'Configure real-time In-App and Email notification delivery channels for system events.',
+          fields: notificationPreferenceFields,
+        },
+      ],
+    },
+    {
+      name: 'notificationPreferences',
+      type: 'json',
+      virtual: true,
+      admin: {
+        hidden: true,
+      },
+    },
+  ],
+  timestamps: true,
+}

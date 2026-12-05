@@ -2,7 +2,7 @@ import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 import { seedAll } from '@/seed/index'
-import { Users, DEFAULT_NOTIFICATION_PREFERENCES } from '@/collections/Users'
+import { Users, DEFAULT_NOTIFICATION_PREFERENCES } from '@/collections/users'
 import { createLexicalContent, createLexicalWithMention } from '@/fields/defaultLexical'
 import { isNotificationEnabled, isPreferenceEnabled, UserNotificationPreferences } from '@/services/notificationService'
 

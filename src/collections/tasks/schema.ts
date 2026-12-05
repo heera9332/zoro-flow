@@ -1,0 +1,254 @@
+import type { CollectionConfig } from 'payload'
+import { accessFor, hasPermission } from '@/access/rbac'
+import { defaultLexical } from '@/fields/defaultLexical'
+
+export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
+  slug: 'tasks',
+  admin: {
+    useAsTitle: 'title',
+    group: 'Workspace',
+    defaultColumns: ['title', 'status', 'priority', 'assignee', 'project', 'category', 'dueDate'],
+  },
+  access: {
+    read: accessFor('tasks.view', 'tasks'),
+    create: async ({ req }) => hasPermission(req, 'tasks.create'),
+    update: accessFor('tasks.update', 'tasks'),
+    delete: accessFor('tasks.delete', 'tasks'),
+  },
+  fields: [
+    {
+      name: 'title',
+      type: 'text',
+      required: true,
+      index: true,
+    },
+    {
+      name: 'slug',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'description',
+      type: 'richText',
+      editor: defaultLexical,
+      admin: {
+        description:
+          'Task description with rich text formatting, headings, lists, links, and user mentions',
+      },
+    },
+    {
+      name: 'project',
+      type: 'relationship',
+      relationTo: 'projects',
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'parentTask',
+      type: 'relationship',
+      relationTo: 'tasks',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Parent task if this is a subtask',
+      },
+    },
+    {
+      name: 'category',
+      type: 'relationship',
+      relationTo: 'categories',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Task category',
+      },
+    },
+    {
+      name: 'status',
+      type: 'select',
+      defaultValue: 'todo',
+      options: [
+        { label: 'To Do', value: 'todo' },
+        { label: 'In Progress', value: 'in-progress' },
+        { label: 'Review', value: 'review' },
+        { label: 'Completed', value: 'completed' },
+        { label: 'Cancelled', value: 'cancelled' },
+      ],
+      required: true,
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'priority',
+      type: 'select',
+      defaultValue: 'medium',
+      options: [
+        { label: 'Low', value: 'low' },
+        { label: 'Medium', value: 'medium' },
+        { label: 'High', value: 'high' },
+        { label: 'Urgent', value: 'urgent' },
+      ],
+      required: true,
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'assignee',
+      type: 'relationship',
+      relationTo: 'users',
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'createdBy',
+      type: 'relationship',
+      relationTo: 'users',
+      defaultValue: ({ user }) => user?.id,
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'team',
+      type: 'relationship',
+      relationTo: 'teams',
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      type: 'row',
+      admin: {
+        position: 'sidebar',
+      },
+      fields: [
+        {
+          name: 'startDate',
+          type: 'date',
+          admin: {
+            width: '33%',
+          },
+        },
+        {
+          name: 'dueDate',
+          type: 'date',
+          index: true,
+          admin: {
+            width: '33%',
+          },
+        },
+        {
+          name: 'completedAt',
+          type: 'date',
+          admin: {
+            width: '33%',
+            readOnly: true,
+          },
+        },
+      ],
+    },
+    {
+      type: 'row',
+      admin: {
+        position: 'sidebar',
+      },
+      fields: [
+        {
+          name: 'estimatedHours',
+          type: 'number',
+          min: 0,
+          admin: {
+            width: '50%',
+            description: 'Estimated hours to complete',
+          },
+        },
+        {
+          name: 'loggedHours',
+          type: 'number',
+          min: 0,
+          defaultValue: 0,
+          admin: {
+            width: '50%',
+            description: 'Total hours logged',
+          },
+        },
+      ],
+    },
+    {
+      name: 'order',
+      type: 'number',
+      defaultValue: 0,
+      admin: {
+        description: 'Position order for Kanban view',
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'tags',
+      type: 'relationship',
+      relationTo: 'tags',
+      hasMany: true,
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Task tags / labels',
+      },
+    },
+    {
+      name: 'attachments',
+      type: 'relationship',
+      relationTo: 'media',
+      hasMany: true,
+      admin: {
+        description: 'Task file attachments',
+      },
+    },
+    {
+      name: 'timeEntries',
+      type: 'array',
+      admin: {
+        description: 'Time entries logged on this task',
+      },
+      fields: [
+        {
+          name: 'user',
+          type: 'relationship',
+          relationTo: 'users',
+          required: true,
+        },
+        {
+          name: 'hours',
+          type: 'number',
+          required: true,
+          min: 0.1,
+        },
+        {
+          name: 'date',
+          type: 'date',
+          required: true,
+          defaultValue: () => new Date().toISOString(),
+        },
+        {
+          name: 'note',
+          type: 'text',
+        },
+      ],
+    },
+  ],
+  timestamps: true,
+}
