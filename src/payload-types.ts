@@ -810,7 +810,17 @@ export interface Notification {
    * User who triggered the action
    */
   sender?: (number | null) | User;
-  type: 'task_assigned' | 'mention' | 'task_completed' | 'comment_reply' | 'due_date_reminder' | 'system';
+  type:
+    | 'task_assigned'
+    | 'mention'
+    | 'task_completed'
+    | 'comment_reply'
+    | 'due_date_reminder'
+    | 'project_invitation'
+    | 'project_updated'
+    | 'team_membership'
+    | 'team_updated'
+    | 'system';
   title: string;
   message?: string | null;
   /**
@@ -819,6 +829,7 @@ export interface Notification {
   link?: string | null;
   task?: (number | null) | Task;
   project?: (number | null) | Project;
+  team?: (number | null) | Team;
   comment?: (number | null) | Comment;
   /**
    * Category for grouping and filtering notifications
@@ -1680,6 +1691,7 @@ export interface NotificationsSelect<T extends boolean = true> {
   link?: T;
   task?: T;
   project?: T;
+  team?: T;
   comment?: T;
   category?: T;
   template?: T;

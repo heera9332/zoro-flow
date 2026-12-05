@@ -75,6 +75,10 @@ export const notificationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> 
         { label: 'Task Completed', value: 'task_completed' },
         { label: 'Comment Reply', value: 'comment_reply' },
         { label: 'Due Date Reminder', value: 'due_date_reminder' },
+        { label: 'Project Invitation', value: 'project_invitation' },
+        { label: 'Project Updated', value: 'project_updated' },
+        { label: 'Team Membership', value: 'team_membership' },
+        { label: 'Team Updated', value: 'team_updated' },
         { label: 'System Notice', value: 'system' },
       ],
       index: true,
@@ -108,6 +112,15 @@ export const notificationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> 
       name: 'project',
       type: 'relationship',
       relationTo: 'projects',
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'team',
+      type: 'relationship',
+      relationTo: 'teams',
       index: true,
       admin: {
         position: 'sidebar',

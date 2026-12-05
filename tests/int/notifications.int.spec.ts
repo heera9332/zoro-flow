@@ -578,4 +578,268 @@ describe('In-App Notifications System', () => {
     })
     expect(deleted.id).toBe(notif.id)
   })
+
+  it('triggers project_invitation notifications on project creation and member addition, suppressing self-notifications', async () => {
+    const slug = `proj-notif-create-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+    const project = await payload.create({
+      collection: 'projects',
+      data: {
+        title: 'Project Notifications Alpha',
+        slug,
+        status: 'planning',
+        priority: 'high',
+        owner: pmUser.id,
+        members: [devUser.id],
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    // PM (owner) and Dev (member) should each receive a project_invitation notification
+    const pmNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: pmUser.id } },
+          { project: { equals: project.id } },
+          { type: { equals: 'project_invitation' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(pmNotifs.totalDocs).toBe(1)
+    expect(pmNotifs.docs[0].title).toContain('owner of project')
+
+    const devNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: devUser.id } },
+          { project: { equals: project.id } },
+          { type: { equals: 'project_invitation' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(devNotifs.totalDocs).toBe(1)
+    expect(devNotifs.docs[0].title).toContain('added to project')
+
+    // Admin (actor) should not receive self-notifications even if creating for themselves
+    const selfProjSlug = `proj-self-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+    const selfProject = await payload.create({
+      collection: 'projects',
+      data: {
+        title: 'PM Self Owned Project',
+        slug: selfProjSlug,
+        status: 'planning',
+        priority: 'low',
+        owner: pmUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+    const pmSelfNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: pmUser.id } },
+          { project: { equals: selfProject.id } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(pmSelfNotifs.totalDocs).toBe(0)
+  })
+
+  it('triggers project_updated, member removal, and description mention notifications on project update', async () => {
+    const slug = `proj-notif-update-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+    const project = await payload.create({
+      collection: 'projects',
+      data: {
+        title: 'Project Update Events',
+        slug,
+        status: 'planning',
+        priority: 'medium',
+        owner: pmUser.id,
+        members: [devUser.id],
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    // Admin updates status, removes devUser, and mentions devUser in description
+    await payload.update({
+      collection: 'projects',
+      id: project.id,
+      data: {
+        status: 'in-progress',
+        members: [],
+        description: createLexicalWithMention('Checking in with ', devUser.id, 'dev', ' on scope.'),
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    // PM (owner) receives project_updated notification
+    const pmUpdateNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: pmUser.id } },
+          { project: { equals: project.id } },
+          { type: { equals: 'project_updated' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(pmUpdateNotifs.totalDocs).toBe(1)
+    expect(pmUpdateNotifs.docs[0].message).toContain('in-progress')
+
+    // Dev receives removal project_updated notification and description mention notification
+    const devUpdateNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: devUser.id } },
+          { project: { equals: project.id } },
+          { type: { equals: 'project_updated' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(devUpdateNotifs.totalDocs).toBe(1)
+    expect(devUpdateNotifs.docs[0].title).toContain('removed from project')
+
+    const devMentionNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: devUser.id } },
+          { project: { equals: project.id } },
+          { type: { equals: 'mention' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(devMentionNotifs.totalDocs).toBe(1)
+  })
+
+  it('triggers team_membership and team_updated notifications on team manager and status changes', async () => {
+    const teamSlug = `team-notif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+    const team = await payload.create({
+      collection: 'teams',
+      data: {
+        name: 'Platform Security',
+        slug: teamSlug,
+        manager: pmUser.id,
+        status: 'active',
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    // PM receives team manager assignment notification
+    const managerAssignNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: pmUser.id } },
+          { team: { equals: team.id } },
+          { type: { equals: 'team_membership' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(managerAssignNotifs.totalDocs).toBe(1)
+    expect(managerAssignNotifs.docs[0].title).toContain('manager of team')
+
+    // Add devUser to this team via user update
+    const devTeams = (devUser.teams || []).map((t: any) => (typeof t === 'object' ? t.id : t))
+    await payload.update({
+      collection: 'users',
+      id: devUser.id,
+      data: {
+        teams: [...devTeams, team.id],
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    // Dev and PM (team manager) both receive team_membership notifications
+    const devJoinNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: devUser.id } },
+          { team: { equals: team.id } },
+          { type: { equals: 'team_membership' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(devJoinNotifs.totalDocs).toBe(1)
+    expect(devJoinNotifs.docs[0].title).toContain('added to team')
+
+    const pmMemberJoinedNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: pmUser.id } },
+          { team: { equals: team.id } },
+          { type: { equals: 'team_membership' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(pmMemberJoinedNotifs.totalDocs).toBe(2)
+
+    // Update team status to inactive -> notifies active team member (devUser) and manager (pmUser)
+    await payload.update({
+      collection: 'teams',
+      id: team.id,
+      data: {
+        status: 'inactive',
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    const devTeamStatusNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: devUser.id } },
+          { team: { equals: team.id } },
+          { type: { equals: 'team_updated' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(devTeamStatusNotifs.totalDocs).toBe(1)
+    expect(devTeamStatusNotifs.docs[0].message).toContain('inactive')
+
+    // Remove devUser from the team -> devUser receives team_updated removal notice
+    await payload.update({
+      collection: 'users',
+      id: devUser.id,
+      data: {
+        teams: devTeams,
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    const devRemovedNotifs = await payload.find({
+      collection: 'notifications',
+      where: {
+        and: [
+          { recipient: { equals: devUser.id } },
+          { team: { equals: team.id } },
+          { type: { equals: 'team_updated' } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    expect(devRemovedNotifs.totalDocs).toBe(2)
+  })
 })

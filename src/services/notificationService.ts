@@ -8,6 +8,10 @@ export type NotificationType =
   | 'task_completed'
   | 'comment_reply'
   | 'due_date_reminder'
+  | 'project_invitation'
+  | 'project_updated'
+  | 'team_membership'
+  | 'team_updated'
   | 'system'
 
 export type NotificationChannel = 'inApp' | 'email'
@@ -73,6 +77,20 @@ export const NOTIFICATION_EVENT_TARGETS: Record<
   due_date_reminder: [
     { category: 'deadlinesAndReminders', key: 'dueDates' },
   ],
+  project_invitation: [
+    { category: 'projects', key: 'projectInvitations' },
+  ],
+  project_updated: [
+    { category: 'projects', key: 'projectUpdates' },
+    { category: 'projects', key: 'membershipChanges' },
+  ],
+  team_membership: [
+    { category: 'projects', key: 'membershipChanges' },
+    { category: 'assignments', key: 'assigned' },
+  ],
+  team_updated: [
+    { category: 'projects', key: 'projectUpdates' },
+  ],
   system: [
     { category: 'systemAndInfrastructure', key: 'systemAlerts' },
   ],
@@ -112,6 +130,10 @@ export function isNotificationEnabled(
     task_completed: 'taskCompleted',
     comment_reply: 'commentReply',
     due_date_reminder: 'dueDateReminder',
+    project_invitation: 'projectInvitation',
+    project_updated: 'projectUpdated',
+    team_membership: 'teamMembership',
+    team_updated: 'teamUpdated',
     system: 'system',
   }
   const legacyKey = legacyMap[type]
@@ -165,6 +187,7 @@ export type CreateNotificationOptions = {
   link?: string
   taskId?: string | number | null
   projectId?: string | number | null
+  teamId?: string | number | null
   commentId?: string | number | null
   categoryId?: string | number | null
   templateId?: string | number | null
@@ -247,6 +270,7 @@ export async function createNotification(
         link: options.link,
         task: options.taskId ? (getRelationId(options.taskId) as any) : undefined,
         project: options.projectId ? (getRelationId(options.projectId) as any) : undefined,
+        team: options.teamId ? (getRelationId(options.teamId) as any) : undefined,
         comment: options.commentId ? (getRelationId(options.commentId) as any) : undefined,
         category: options.categoryId ? (getRelationId(options.categoryId) as any) : undefined,
         template: options.templateId ? (getRelationId(options.templateId) as any) : undefined,

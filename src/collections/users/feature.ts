@@ -1,9 +1,13 @@
 import type { CollectionConfig, PayloadRequest, Where } from 'payload'
-import { hasPermission } from '@/access/rbac'
+import { getRelationId, hasPermission } from '@/access/rbac'
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   deepMergePreferences,
 } from '@/constants/notificationPreferences'
+import {
+  createBulkNotifications,
+  type CreateNotificationOptions,
+} from '@/services/notificationService'
 
 export { DEFAULT_NOTIFICATION_PREFERENCES, deepMergePreferences }
 
@@ -199,3 +203,125 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
     },
   },
 ]
+
+function extractTeamIds(values: unknown): Array<string | number> {
+  if (!Array.isArray(values)) return []
+  return values
+    .map(getRelationId)
+    .filter((id): id is string | number => id !== undefined && id !== null)
+}
+
+/**
+ * Dispatches in-app notifications to the user and team manager when user team memberships change.
+ */
+export async function dispatchUserTeamNotifications({
+  doc,
+  req,
+  operation,
+  previousDoc,
+}: {
+  doc: Record<string, unknown> & {
+    id: string | number
+    displayName?: string
+    email?: string
+  }
+  req: PayloadRequest
+  operation: 'create' | 'update'
+  previousDoc?: Record<string, unknown>
+}): Promise<void> {
+  const currentTeamIds = extractTeamIds(doc.teams)
+  const previousTeamIds =
+    operation === 'update' && previousDoc ? extractTeamIds(previousDoc.teams) : []
+
+  const prevSet = new Set(previousTeamIds.map(String))
+  const currSet = new Set(currentTeamIds.map(String))
+
+  const addedTeamIds = currentTeamIds.filter((id) => !prevSet.has(String(id)))
+  const removedTeamIds =
+    operation === 'update' ? previousTeamIds.filter((id) => !currSet.has(String(id))) : []
+
+  const affectedIds = Array.from(new Set([...addedTeamIds, ...removedTeamIds]))
+  if (affectedIds.length === 0) return
+
+  const teamsResult = await req.payload.find({
+    collection: 'teams',
+    where: {
+      id: {
+        in: affectedIds,
+      },
+    },
+    depth: 0,
+    limit: affectedIds.length,
+    overrideAccess: true,
+    req,
+  })
+
+  const teamMap = new Map(teamsResult.docs.map((t) => [String(t.id), t]))
+  const actorId = req.user?.id
+  const userLabel = doc.displayName || doc.email || `User #${doc.id}`
+  const notifications: CreateNotificationOptions[] = []
+
+  for (const teamId of addedTeamIds) {
+    const team = teamMap.get(String(teamId))
+    if (!team) continue
+
+    const teamLink = `/admin/collections/teams/${team.id}`
+    notifications.push({
+      recipientId: doc.id,
+      recipientUser: doc,
+      senderId: actorId,
+      type: 'team_membership',
+      title: `You were added to team: "${team.name}"`,
+      message: `You are now a member of "${team.name}".`,
+      link: teamLink,
+      teamId: team.id,
+    })
+
+    const managerId = getRelationId(team.manager)
+    if (managerId && String(managerId) !== String(doc.id)) {
+      notifications.push({
+        recipientId: managerId,
+        senderId: actorId,
+        type: 'team_membership',
+        title: `${userLabel} joined team: "${team.name}"`,
+        message: `${userLabel} was added to "${team.name}".`,
+        link: teamLink,
+        teamId: team.id,
+      })
+    }
+  }
+
+  for (const teamId of removedTeamIds) {
+    const team = teamMap.get(String(teamId))
+    if (!team) continue
+
+    const teamLink = `/admin/collections/teams/${team.id}`
+    notifications.push({
+      recipientId: doc.id,
+      recipientUser: doc,
+      senderId: actorId,
+      type: 'team_updated',
+      title: `You were removed from team: "${team.name}"`,
+      message: `Your membership in "${team.name}" was removed.`,
+      link: teamLink,
+      teamId: team.id,
+    })
+
+    const managerId = getRelationId(team.manager)
+    if (managerId && String(managerId) !== String(doc.id)) {
+      notifications.push({
+        recipientId: managerId,
+        senderId: actorId,
+        type: 'team_updated',
+        title: `${userLabel} was removed from team: "${team.name}"`,
+        message: `${userLabel} is no longer a member of "${team.name}".`,
+        link: teamLink,
+        teamId: team.id,
+      })
+    }
+  }
+
+  if (notifications.length > 0) {
+    await createBulkNotifications(req.payload, notifications, req)
+  }
+}

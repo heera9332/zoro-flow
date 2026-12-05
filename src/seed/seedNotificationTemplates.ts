@@ -182,6 +182,47 @@ export const DEFAULT_NOTIFICATION_TEMPLATES: SeedNotificationTemplateItem[] = [
     isSystem: true,
     status: 'active',
   },
+  {
+    name: 'Team Membership Changed',
+    slug: 'team-membership-changed',
+    key: 'team_membership',
+    categorySlug: 'projects',
+    type: 'preference',
+    channels: ['inApp', 'email'],
+    subject: 'Team membership update: {{teamName}}',
+    inAppMessage: '{{actorName}} updated your membership in team "{{teamName}}".',
+    emailBody:
+      'Hello {{recipientName}},\n\nYour membership or role in team "{{teamName}}" was updated by {{actorName}}.\n\nView team: {{link}}',
+    variables: [
+      { name: 'recipientName', description: 'Name of the user or manager', sampleValue: 'Alex Developer' },
+      { name: 'actorName', description: 'Administrator or manager making the change', sampleValue: 'System Admin' },
+      { name: 'teamName', description: 'Name of the team', sampleValue: 'Engineering' },
+      { name: 'link', description: 'Direct URL to team details', sampleValue: '/admin/collections/teams/1' },
+    ],
+    isSystem: true,
+    status: 'active',
+  },
+  {
+    name: 'Team Updated',
+    slug: 'team-updated',
+    key: 'team_updated',
+    categorySlug: 'projects',
+    type: 'preference',
+    channels: ['inApp', 'email'],
+    subject: 'Team updated: {{teamName}}',
+    inAppMessage: 'Team "{{teamName}}" status is now {{status}}.',
+    emailBody:
+      'Hello {{recipientName}},\n\nTeam "{{teamName}}" has been updated.\nStatus: {{status}}\nUpdated by: {{actorName}}\n\nView team: {{link}}',
+    variables: [
+      { name: 'recipientName', description: 'Name of team member or manager', sampleValue: 'Alex Developer' },
+      { name: 'teamName', description: 'Name of the team', sampleValue: 'Engineering' },
+      { name: 'status', description: 'Updated team status', sampleValue: 'active' },
+      { name: 'actorName', description: 'Administrator who modified the team', sampleValue: 'System Admin' },
+      { name: 'link', description: 'Direct URL to team details', sampleValue: '/admin/collections/teams/1' },
+    ],
+    isSystem: true,
+    status: 'active',
+  },
 
   // ----------------------------------------------------
   // DEADLINES & REMINDERS TEMPLATES

@@ -3,7 +3,7 @@ import { getRelationId } from '@/access/rbac'
 import { applyAutoSlug } from '@/hooks/autoSlug'
 import { enforceRecordScope } from '@/hooks/enforceRecordScope'
 import { logAuditEvent } from '@/services/auditService'
-import { validateProjectAssignment } from './feature'
+import { dispatchProjectNotifications, validateProjectAssignment } from './feature'
 
 export const projectsHooks: NonNullable<CollectionConfig['hooks']> = {
   beforeValidate: [
@@ -27,7 +27,7 @@ export const projectsHooks: NonNullable<CollectionConfig['hooks']> = {
     },
   ],
   afterChange: [
-    async ({ doc, req, operation }) => {
+    async ({ doc, req, operation, previousDoc }) => {
       await logAuditEvent({
         req,
         action: `projects.${operation}`,
@@ -41,6 +41,8 @@ export const projectsHooks: NonNullable<CollectionConfig['hooks']> = {
           team: getRelationId(doc.team),
         },
       })
+
+      await dispatchProjectNotifications({ doc, req, operation, previousDoc })
     },
   ],
   afterDelete: [

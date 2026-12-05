@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { logAuditEvent } from '@/services/auditService'
 import {
+  dispatchUserTeamNotifications,
   hydrateNotificationPreferences,
   preventSelfPrivilegeEscalation,
   syncNotificationPreferencesInput,
@@ -52,6 +53,8 @@ export const usersHooks: NonNullable<CollectionConfig['hooks']> = {
           },
         })
       }
+
+      await dispatchUserTeamNotifications({ doc, req, operation, previousDoc })
     },
   ],
   afterDelete: [
