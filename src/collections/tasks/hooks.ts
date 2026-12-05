@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { getRelationId } from '@/access/rbac'
-import { applyAutoSlug } from '@/hooks/autoSlug'
+import { applyAutoSlug, slugifyValue } from '@/hooks/autoSlug'
 import { enforceRecordScope } from '@/hooks/enforceRecordScope'
 import { logAuditEvent } from '@/services/auditService'
 import { handleTaskCompletedRecurrence } from '@/services/taskSeriesService'
@@ -20,7 +20,39 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
         data.createdBy = req.user.id
       }
 
-      applyAutoSlug(data, 'title')
+      if (operation === 'create') {
+        const rawSlug = typeof data.slug === 'string' ? data.slug.trim() : ''
+        if (!rawSlug) {
+          const titleStr = typeof data.title === 'string' ? data.title : ''
+          const baseSlug = slugifyValue(titleStr) || 'task'
+          let candidate = baseSlug
+          let suffix = 2
+
+          while (suffix <= 50) {
+            const existing = await req.payload.find({
+              collection: 'tasks',
+              where: { slug: { equals: candidate } },
+              depth: 0,
+              limit: 1,
+              overrideAccess: true,
+              req,
+            })
+            if (existing.totalDocs === 0) {
+              break
+            }
+            candidate = `${baseSlug}-${suffix}`
+            suffix += 1
+          }
+
+          if (suffix > 50) {
+            candidate = `${baseSlug}-${Date.now().toString(36)}`
+          }
+
+          data.slug = candidate
+        }
+      } else {
+        applyAutoSlug(data, 'title')
+      }
 
       // Default to 'todo' status on create and normalize slug string -> relationship ID
       const statusInput =

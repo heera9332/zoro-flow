@@ -808,7 +808,7 @@ export async function generateOccurrenceForSeries({
       collection: 'tasks',
       data: {
         title: sourceTask.title,
-        slug: `${sourceTask.slug}-${uniqueSlugSuffix}`,
+        slug: `${sourceTask.slug || 'task'}-${uniqueSlugSuffix}`,
         description: sourceTask.description ?? undefined,
         project: getRelationId(sourceTask.project) ? Number(getRelationId(sourceTask.project)) : undefined,
         category: getRelationId(sourceTask.category) ? Number(getRelationId(sourceTask.category)) : undefined,
@@ -862,7 +862,7 @@ export async function generateOccurrenceForSeries({
         collection: 'tasks',
         data: {
           title: sub.title,
-          slug: `${sub.slug}-s${nextSequence}-${idx + 1}-${Date.now().toString(36)}`,
+          slug: `${sub.slug || 'subtask'}-s${nextSequence}-${idx + 1}-${Date.now().toString(36)}`,
           description: sub.description ?? undefined,
           project: getRelationId(sub.project) ? Number(getRelationId(sub.project)) : undefined,
           parentTask: newTask.id,

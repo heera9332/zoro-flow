@@ -741,7 +741,10 @@ export interface Tag {
 export interface Task {
   id: number;
   title: string;
-  slug: string;
+  /**
+   * Auto-generated from title if left blank.
+   */
+  slug?: string | null;
   /**
    * Task description with rich text formatting, headings, lists, links, and user mentions
    */

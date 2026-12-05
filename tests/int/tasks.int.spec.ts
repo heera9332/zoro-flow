@@ -399,4 +399,35 @@ describe('Tasks Collection & Authorization', () => {
     expect(children).toBeDefined()
     expect(children.length).toBeGreaterThan(0)
   })
+
+  it('auto-generates unique slugs when slug is omitted during task creation', async () => {
+    const title = `Auto Slug Task ${Date.now()}`
+    const first = await payload.create({
+      collection: 'tasks',
+      data: {
+        title,
+        priority: 'medium',
+      } as any,
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    const second = await payload.create({
+      collection: 'tasks',
+      data: {
+        title,
+        priority: 'medium',
+      } as any,
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    expect(first.slug).toBeTruthy()
+    expect(second.slug).toBeTruthy()
+    expect(second.slug).not.toBe(first.slug)
+    expect(second.slug).toBe(`${first.slug}-2`)
+
+    await payload.delete({ collection: 'tasks', id: first.id, overrideAccess: true })
+    await payload.delete({ collection: 'tasks', id: second.id, overrideAccess: true })
+  })
 })
