@@ -56,6 +56,10 @@ export const permissionRegistry: ModulePermissions[] = [
     module: 'tags',
     actions: ['view', 'create', 'update', 'delete'],
   },
+  {
+    module: 'invitations',
+    actions: ['view', 'create', 'update', 'delete'],
+  },
 ]
 
 export interface RegisteredPermission {

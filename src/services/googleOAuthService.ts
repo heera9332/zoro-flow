@@ -16,7 +16,7 @@ const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth'
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
 const GOOGLE_USERINFO_ENDPOINT = 'https://openidconnect.googleapis.com/v1/userinfo'
 
-export type GoogleOAuthMode = 'login' | 'connect'
+export type GoogleOAuthMode = 'login' | 'connect' | 'invite'
 
 export interface GoogleOAuthConfig {
   clientId: string
@@ -41,6 +41,7 @@ export interface GoogleOAuthStatePayload {
   redirectTo: string
   redirectUri: string
   userId?: string
+  inviteToken?: string
   exp: number
 }
 
@@ -190,7 +191,7 @@ export function verifyGoogleOAuthState(
       !parsed ||
       typeof parsed.state !== 'string' ||
       typeof parsed.codeVerifier !== 'string' ||
-      (parsed.mode !== 'login' && parsed.mode !== 'connect') ||
+      (parsed.mode !== 'login' && parsed.mode !== 'connect' && parsed.mode !== 'invite') ||
       typeof parsed.redirectTo !== 'string' ||
       typeof parsed.redirectUri !== 'string' ||
       typeof parsed.exp !== 'number'

@@ -1,6 +1,7 @@
 export { AuditLogs } from './audit-logs'
 export { Categories } from './categories'
 export { Comments } from './comments'
+export { Invitations } from './invitations'
 export { Media } from './media'
 export { NotificationTemplateCategories } from './notification-template-categories'
 export { NotificationTemplates } from './notification-templates'

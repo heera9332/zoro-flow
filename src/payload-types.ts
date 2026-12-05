@@ -68,6 +68,7 @@ export interface Config {
   blocks: {};
   collections: {
     users: User;
+    invitations: Invitation;
     roles: Role;
     permissions: Permission;
     'role-permissions': RolePermission;
@@ -96,6 +97,7 @@ export interface Config {
   };
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
+    invitations: InvitationsSelect<false> | InvitationsSelect<true>;
     roles: RolesSelect<false> | RolesSelect<true>;
     permissions: PermissionsSelect<false> | PermissionsSelect<true>;
     'role-permissions': RolePermissionsSelect<false> | RolePermissionsSelect<true>;
@@ -573,6 +575,50 @@ export interface Media {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitations".
+ */
+export interface Invitation {
+  id: number;
+  /**
+   * Email address of the user being invited.
+   */
+  email: string;
+  /**
+   * Optional pre-filled display name for the new user.
+   */
+  displayName?: string | null;
+  /**
+   * Required role(s) assigned to the user when they accept this invitation.
+   */
+  roles: (number | Role)[];
+  /**
+   * Optional team(s) the user will join upon accepting.
+   */
+  teams?: (number | Team)[] | null;
+  /**
+   * Optional project(s) the user will be added to as a member.
+   */
+  projects?: (number | Project)[] | null;
+  /**
+   * Optional note included in the invitation email and landing page.
+   */
+  message?: string | null;
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  invitedBy?: (number | null) | User;
+  /**
+   * Expiration date for this invitation link.
+   */
+  expiresAt: string;
+  acceptedAt?: string | null;
+  acceptedUser?: (number | null) | User;
+  emailDeliveryStatus?: ('sent' | 'failed' | 'not_configured') | null;
+  lastSentAt?: string | null;
+  tokenHash?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1154,6 +1200,10 @@ export interface PayloadLockedDocument {
         value: number | User;
       } | null)
     | ({
+        relationTo: 'invitations';
+        value: number | Invitation;
+      } | null)
+    | ({
         relationTo: 'roles';
         value: number | Role;
       } | null)
@@ -1568,6 +1618,28 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitations_select".
+ */
+export interface InvitationsSelect<T extends boolean = true> {
+  email?: T;
+  displayName?: T;
+  roles?: T;
+  teams?: T;
+  projects?: T;
+  message?: T;
+  status?: T;
+  invitedBy?: T;
+  expiresAt?: T;
+  acceptedAt?: T;
+  acceptedUser?: T;
+  emailDeliveryStatus?: T;
+  lastSentAt?: T;
+  tokenHash?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

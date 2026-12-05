@@ -24,6 +24,11 @@ import {
   verifyGoogleOAuthState,
 } from '@/services/googleOAuthService'
 import {
+  acceptInvitation,
+  InvitationError,
+  verifyInvitationToken,
+} from '@/services/invitationService'
+import {
   createBulkNotifications,
   type CreateNotificationOptions,
 } from '@/services/notificationService'
@@ -43,6 +48,7 @@ export async function preventSelfPrivilegeEscalation({
   originalDoc: Record<string, unknown>
 }): Promise<void> {
   if (!req.user) return
+  if (req.context?.allowInvitationRoleTeamGrant) return
 
   const isSelf = String(req.user.id) === String(originalDoc.id)
   const canManageRoles = await hasPermission(req, 'roles.manage_permissions')
@@ -299,10 +305,13 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
       const rawMode =
         req.searchParams?.get('mode') ||
         (typeof req.query?.mode === 'string' ? req.query.mode : 'login')
-      const mode = rawMode === 'connect' ? 'connect' : 'login'
+      const mode = rawMode === 'connect' ? 'connect' : rawMode === 'invite' ? 'invite' : 'login'
       const rawRedirect =
         req.searchParams?.get('redirect') ||
         (typeof req.query?.redirect === 'string' ? req.query.redirect : undefined)
+      const rawInviteToken =
+        req.searchParams?.get('inviteToken') ||
+        (typeof req.query?.inviteToken === 'string' ? req.query.inviteToken : '')
 
       const fallbackRedirect = mode === 'connect' ? `${adminRoute}/account` : adminRoute
       const redirectTo = resolveSafeOAuthRedirect(rawRedirect, fallbackRedirect)
@@ -319,8 +328,43 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
 
       const oauthConfig = getGoogleOAuthConfig()
       if (!oauthConfig) {
-        const errTarget = mode === 'connect' ? `${adminRoute}/account` : `${adminRoute}/login`
-        return Response.redirect(buildRedirectUrl(errTarget, { googleError: 'not_configured' }), 302)
+        const errTarget =
+          mode === 'connect'
+            ? `${adminRoute}/account`
+            : mode === 'invite'
+              ? '/invite'
+              : `${adminRoute}/login`
+        return Response.redirect(
+          buildRedirectUrl(errTarget, {
+            googleError: 'not_configured',
+            ...(mode === 'invite' && rawInviteToken ? { token: rawInviteToken } : {}),
+          }),
+          302,
+        )
+      }
+
+      let inviteHintEmail: string | undefined
+      if (mode === 'invite') {
+        if (!rawInviteToken) {
+          return Response.redirect(
+            buildRedirectUrl('/invite', { googleError: 'invalid_token' }),
+            302,
+          )
+        }
+        try {
+          const inviteSummary = await verifyInvitationToken({
+            payload: req.payload,
+            req,
+            rawToken: rawInviteToken,
+          })
+          inviteHintEmail = inviteSummary.email
+        } catch (err) {
+          const errCode = err instanceof InvitationError ? err.code : 'invalid_token'
+          return Response.redirect(
+            buildRedirectUrl('/invite', { token: rawInviteToken, googleError: errCode }),
+            302,
+          )
+        }
       }
 
       if (mode === 'connect') {
@@ -362,6 +406,7 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
           redirectTo,
           redirectUri,
           userId: mode === 'connect' ? String(req.user!.id) : undefined,
+          inviteToken: mode === 'invite' ? rawInviteToken : undefined,
         },
         req.payload.secret,
       )
@@ -371,7 +416,10 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
         redirectUri,
         state,
         codeChallenge,
-        loginHint: mode === 'connect' && req.user?.email ? String(req.user.email) : undefined,
+        loginHint:
+          mode === 'connect' && req.user?.email
+            ? String(req.user.email)
+            : inviteHintEmail,
       })
 
       const headers = new Headers({
@@ -409,13 +457,21 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
       const rawStateCookie = readOAuthStateCookie(req)
       const statePayload = verifyGoogleOAuthState(rawStateCookie, req.payload.secret)
       const errorFallback =
-        statePayload?.mode === 'connect' ? `${adminRoute}/account` : `${adminRoute}/login`
+        statePayload?.mode === 'connect'
+          ? `${adminRoute}/account`
+          : statePayload?.mode === 'invite'
+            ? '/invite'
+            : `${adminRoute}/login`
+      const inviteErrorParams: Record<string, string> =
+        statePayload?.mode === 'invite' && statePayload.inviteToken
+          ? { token: statePayload.inviteToken }
+          : {}
 
       const oauthError =
         req.searchParams?.get('error') ||
         (typeof req.query?.error === 'string' ? req.query.error : '')
       if (oauthError) {
-        return redirectWithCookie(errorFallback, { googleError: 'oauth_denied' })
+        return redirectWithCookie(errorFallback, { ...inviteErrorParams, googleError: 'oauth_denied' })
       }
 
       const code =
@@ -426,12 +482,12 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
         (typeof req.query?.state === 'string' ? req.query.state : '')
 
       if (!statePayload || !code || !returnedState || statePayload.state !== returnedState) {
-        return redirectWithCookie(errorFallback, { googleError: 'invalid_state' })
+        return redirectWithCookie(errorFallback, { ...inviteErrorParams, googleError: 'invalid_state' })
       }
 
       const oauthConfig = getGoogleOAuthConfig()
       if (!oauthConfig) {
-        return redirectWithCookie(errorFallback, { googleError: 'not_configured' })
+        return redirectWithCookie(errorFallback, { ...inviteErrorParams, googleError: 'not_configured' })
       }
 
       try {
@@ -461,6 +517,23 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
           return redirectWithCookie(safeTarget, { googleStatus: 'connected' })
         }
 
+        if (statePayload.mode === 'invite') {
+          if (!statePayload.inviteToken) {
+            return redirectWithCookie('/invite', { googleError: 'invalid_token' })
+          }
+
+          const accepted = await acceptInvitation({
+            payload: req.payload,
+            req,
+            rawToken: statePayload.inviteToken,
+            mode: 'google',
+            googleProfile,
+          })
+
+          const safeTarget = resolveSafeOAuthRedirect(statePayload.redirectTo, adminRoute)
+          return redirectWithCookie(safeTarget, undefined, accepted.cookie)
+        }
+
         const { cookie: sessionCookie } = await authenticateWithGoogleProfile({
           payload: req.payload,
           req,
@@ -471,12 +544,12 @@ export const usersEndpoints: NonNullable<CollectionConfig['endpoints']> = [
         return redirectWithCookie(safeTarget, undefined, sessionCookie)
       } catch (err) {
         const codeValue =
-          err instanceof GoogleAccountError
+          err instanceof GoogleAccountError || err instanceof InvitationError
             ? err.code
             : err instanceof Error && err.message.startsWith('google_')
               ? err.message
               : 'oauth_failed'
-        return redirectWithCookie(errorFallback, { googleError: codeValue })
+        return redirectWithCookie(errorFallback, { ...inviteErrorParams, googleError: codeValue })
       }
     },
   },

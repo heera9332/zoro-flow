@@ -10,6 +10,7 @@ import {
   AuditLogs,
   Categories,
   Comments,
+  Invitations,
   Media,
   NotificationTemplateCategories,
   NotificationTemplates,
@@ -48,6 +49,7 @@ export default buildConfig({
   },
   collections: [
     Users,
+    Invitations,
     Roles,
     Permissions,
     RolePermissions,

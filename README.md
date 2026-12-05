@@ -18,6 +18,6 @@ Summary - dashboard-tasks, teams, projects
 
 ## Notes feature
 
-- folder and notes
+- folder and notes - separate folder schema with nested folder
 - notes default is private
 - notes sharing the plateform members
