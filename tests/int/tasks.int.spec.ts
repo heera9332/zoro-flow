@@ -111,7 +111,7 @@ describe('Tasks Collection & Authorization', () => {
         data: {
           title: 'Dev Delegating Task',
           slug: `dev-delegating-${Date.now()}`,
-          status: 'todo',
+          status: seededData.taskStatuses['todo'] as number,
           priority: 'medium',
           assignee: pmUser.id,
           createdBy: devUser.id,
@@ -128,7 +128,7 @@ describe('Tasks Collection & Authorization', () => {
       data: {
         title: 'Dev Self Assigned Spike',
         slug: `dev-spike-${Date.now()}`,
-        status: 'todo',
+        status: seededData.taskStatuses['todo'] as number,
         priority: 'low',
         assignee: devUser.id,
         createdBy: devUser.id,
@@ -153,7 +153,7 @@ describe('Tasks Collection & Authorization', () => {
       data: {
         title: 'Task To Complete',
         slug: `task-to-complete-${Date.now()}`,
-        status: 'in-progress',
+        status: seededData.taskStatuses['in-progress'] as number,
         priority: 'medium',
         assignee: devUser.id,
         createdBy: devUser.id,
@@ -168,13 +168,15 @@ describe('Tasks Collection & Authorization', () => {
       collection: 'tasks',
       id: devTask.id,
       data: {
-        status: 'completed',
+        status: seededData.taskStatuses['completed'] as number,
       },
       user: devUser,
       overrideAccess: false,
     })
 
-    expect(completed.status).toBe('completed')
+    const completedStatusId =
+      typeof completed.status === 'object' ? completed.status?.id : completed.status
+    expect(completedStatusId).toBe(seededData.taskStatuses['completed'])
     expect(completed.completedAt).toBeDefined()
   })
 
@@ -227,7 +229,7 @@ describe('Tasks Collection & Authorization', () => {
       data: {
         title: 'Task To Test Without Complete Perm',
         slug: `task-no-complete-${Date.now()}`,
-        status: 'in-progress',
+        status: seededData.taskStatuses['in-progress'] as number,
         priority: 'medium',
         assignee: updaterUser.id,
         createdBy: updaterUser.id,
@@ -249,17 +251,17 @@ describe('Tasks Collection & Authorization', () => {
     expect((updatedDesc.description as any)?.root?.children?.length).toBeGreaterThan(0)
 
     // But cannot change status to completed
-    await expect(
-      payload.update({
-        collection: 'tasks',
-        id: taskToUpdate.id,
-        data: {
-          status: 'completed',
-        },
-        user: updaterUser,
-        overrideAccess: false,
-      })
-    ).rejects.toThrow(/permission to change task completion status/)
+      await expect(
+        payload.update({
+          collection: 'tasks',
+          id: taskToUpdate.id,
+          data: {
+            status: seededData.taskStatuses['completed'] as number,
+          },
+          user: updaterUser,
+          overrideAccess: false,
+        })
+      ).rejects.toThrow(/permission to change task completion status/)
   })
 
   it('supports parentTask subtask relationships and calculates loggedHours from timeEntries', async () => {
@@ -268,7 +270,7 @@ describe('Tasks Collection & Authorization', () => {
       data: {
         title: 'Parent Epic Task',
         slug: `parent-epic-${Date.now()}`,
-        status: 'todo',
+        status: seededData.taskStatuses['todo'] as number,
         priority: 'high',
         assignee: pmUser.id,
         createdBy: pmUser.id,
@@ -283,7 +285,7 @@ describe('Tasks Collection & Authorization', () => {
         title: 'Subtask 1',
         slug: `subtask-1-${Date.now()}`,
         parentTask: parent.id,
-        status: 'todo',
+        status: seededData.taskStatuses['todo'] as number,
         priority: 'medium',
         assignee: pmUser.id,
         createdBy: pmUser.id,
@@ -319,7 +321,7 @@ describe('Tasks Collection & Authorization', () => {
       data: {
         title: 'Audit Log Test Task',
         slug: `audit-test-task-${Date.now()}`,
-        status: 'todo',
+        status: seededData.taskStatuses['todo'] as number,
         priority: 'low',
         assignee: pmUser.id,
         createdBy: pmUser.id,
@@ -353,7 +355,7 @@ describe('Tasks Collection & Authorization', () => {
       data: {
         title: 'Completely Independent Task',
         slug: `independent-task-${Date.now()}`,
-        status: 'todo',
+        status: seededData.taskStatuses['todo'] as number,
         priority: 'medium',
       },
       user: pmUser,
@@ -383,7 +385,7 @@ describe('Tasks Collection & Authorization', () => {
           'Developer',
           ' for review.'
         ),
-        status: 'todo',
+        status: seededData.taskStatuses['todo'] as number,
         priority: 'high',
         createdBy: pmUser.id,
       },

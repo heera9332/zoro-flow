@@ -32,7 +32,7 @@ interface TaskRecord {
   id: string | number
   title: string
   slug: string
-  status: string
+  status: TaskStatusDoc | string | number
   priority: TaskPriority
   order?: number | null
   dueDate?: string | null
@@ -41,6 +41,20 @@ interface TaskRecord {
   project?: PopulatedRef | string | number | null
   assignee?: PopulatedRef | string | number | null
   category?: PopulatedRef | string | number | null
+}
+
+function resolveTaskStatusSlug(
+  status: TaskRecord['status'],
+  columns: KanbanColumnConfig[]
+): string {
+  if (status && typeof status === 'object' && 'slug' in status && status.slug) {
+    return status.slug
+  }
+  const byId = columns.find((col) => col.id !== undefined && String(col.id) === String(status))
+  if (byId) {
+    return byId.value
+  }
+  return typeof status === 'string' && status.trim() ? status.trim() : 'todo'
 }
 
 interface DragTaskItem {
@@ -175,12 +189,14 @@ function KanbanCard({
   canEdit,
   isSaving,
   onDropOnCard,
+  statusSlug,
   task,
 }: {
   adminRoute: string
   canEdit: boolean
   isSaving: boolean
   onDropOnCard: (draggedId: string | number, targetTask: TaskRecord) => void
+  statusSlug: string
   task: TaskRecord
 }) {
   const [{ isDragging }, dragRef] = useDrag<DragTaskItem, void, { isDragging: boolean }>(
@@ -188,7 +204,7 @@ function KanbanCard({
       type: TASK_CARD_TYPE,
       item: {
         id: task.id,
-        status: task.status,
+        status: statusSlug,
         order: task.order ?? 0,
       },
       canDrag: canEdit && !isSaving,
@@ -196,7 +212,7 @@ function KanbanCard({
         isDragging: monitor.isDragging(),
       }),
     }),
-    [task.id, task.status, task.order, canEdit, isSaving]
+    [task.id, statusSlug, task.order, canEdit, isSaving]
   )
 
   const [{ isOverCard }, dropRef] = useDrop<DragTaskItem, void, { isOverCard: boolean }>(
@@ -216,7 +232,7 @@ function KanbanCard({
 
   const projectLabel = getDisplayName(task.project)
   const assigneeLabel = getDisplayName(task.assignee)
-  const dueInfo = formatDueDate(task.dueDate, task.status)
+  const dueInfo = formatDueDate(task.dueDate, statusSlug)
   const taskHref = formatAdminURL({
     adminRoute,
     path: `/collections/tasks/${task.id}`,
@@ -551,6 +567,7 @@ function KanbanColumn({
               isSaving={savingIds.has(String(task.id))}
               key={String(task.id)}
               onDropOnCard={onDropOnCard}
+              statusSlug={column.value}
               task={task}
             />
           ))
@@ -845,8 +862,25 @@ export function TaskKanbanBoard({
     let nextOrder = merged.reduce((max, c) => Math.max(max, c.order), -1) + 1
 
     for (const task of tasks) {
+      if (task.status && typeof task.status === 'object' && 'slug' in task.status) {
+        const doc = task.status
+        if (doc.slug && !known.has(doc.slug)) {
+          known.add(doc.slug)
+          merged.push({
+            id: doc.id,
+            label: doc.name || formatStatusLabel(doc.slug),
+            value: doc.slug,
+            order: typeof doc.order === 'number' ? doc.order : nextOrder,
+            visible: doc.isVisible !== false,
+            color: doc.color || '#64748B',
+            isDefault: Boolean(doc.isSystem),
+          })
+          nextOrder += 1
+        }
+        continue
+      }
       const status = typeof task.status === 'string' ? task.status.trim() : ''
-      if (status && !known.has(status)) {
+      if (status && !known.has(status) && !merged.some((c) => String(c.id) === status)) {
         known.add(status)
         merged.push({
           label: formatStatusLabel(status),
@@ -872,11 +906,11 @@ export function TaskKanbanBoard({
     }
 
     for (const task of tasks) {
-      const status = typeof task.status === 'string' ? task.status.trim() : 'todo'
-      if (!grouped[status]) {
-        grouped[status] = []
+      const statusSlug = resolveTaskStatusSlug(task.status, allColumns)
+      if (!grouped[statusSlug]) {
+        grouped[statusSlug] = []
       }
-      grouped[status].push(task)
+      grouped[statusSlug].push(task)
     }
 
     for (const key of Object.keys(grouped)) {
@@ -1152,19 +1186,34 @@ export function TaskKanbanBoard({
   }, [apiRoute, columnConfigs])
 
   const persistTaskMove = useCallback(
-    async (taskId: string | number, nextStatus: string, nextOrder: number) => {
+    async (taskId: string | number, nextStatusSlug: string, nextOrder: number) => {
       const idKey = String(taskId)
       const previousSnapshot = tasks
       const currentTask = tasks.find((t) => String(t.id) === idKey)
       if (!currentTask) return
-      if (currentTask.status === nextStatus && (currentTask.order ?? 0) === nextOrder) {
+      const currentStatusSlug = resolveTaskStatusSlug(currentTask.status, allColumns)
+      if (currentStatusSlug === nextStatusSlug && (currentTask.order ?? 0) === nextOrder) {
         return
       }
+
+      const targetColumn = allColumns.find((col) => col.value === nextStatusSlug)
+      const statusPayloadValue = targetColumn?.id ?? nextStatusSlug
+      const optimisticStatus: TaskRecord['status'] = targetColumn?.id
+        ? {
+            id: targetColumn.id,
+            name: targetColumn.label,
+            slug: targetColumn.value,
+            order: targetColumn.order,
+            isVisible: targetColumn.visible,
+            color: targetColumn.color,
+            isSystem: targetColumn.isDefault,
+          }
+        : nextStatusSlug
 
       setSavingIds((prev) => new Set(prev).add(idKey))
       setTasks((prev) =>
         prev.map((t) =>
-          String(t.id) === idKey ? { ...t, status: nextStatus, order: nextOrder } : t
+          String(t.id) === idKey ? { ...t, status: optimisticStatus, order: nextOrder } : t
         )
       )
 
@@ -1174,7 +1223,7 @@ export function TaskKanbanBoard({
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            status: nextStatus,
+            status: statusPayloadValue,
             order: nextOrder,
           }),
         })
@@ -1203,13 +1252,15 @@ export function TaskKanbanBoard({
         })
       }
     },
-    [apiRoute, tasks]
+    [allColumns, apiRoute, tasks]
   )
 
   const handleDropOnColumn = useCallback(
     (draggedId: string | number, targetStatus: string) => {
       const currentTask = tasks.find((t) => String(t.id) === String(draggedId))
-      if (!currentTask || currentTask.status === targetStatus) return
+      if (!currentTask) return
+      const currentStatusSlug = resolveTaskStatusSlug(currentTask.status, allColumns)
+      if (currentStatusSlug === targetStatus) return
 
       const columnTasks = tasksByStatus[targetStatus] || []
       const maxOrder = columnTasks.reduce((max, t) => Math.max(max, t.order ?? 0), 0)
@@ -1217,16 +1268,17 @@ export function TaskKanbanBoard({
 
       void persistTaskMove(draggedId, targetStatus, nextOrder)
     },
-    [persistTaskMove, tasks, tasksByStatus]
+    [allColumns, persistTaskMove, tasks, tasksByStatus]
   )
 
   const handleDropOnCard = useCallback(
     (draggedId: string | number, targetTask: TaskRecord) => {
       if (String(draggedId) === String(targetTask.id)) return
       const targetOrder = targetTask.order ?? 0
-      void persistTaskMove(draggedId, targetTask.status, Math.max(0, targetOrder))
+      const targetStatusSlug = resolveTaskStatusSlug(targetTask.status, allColumns)
+      void persistTaskMove(draggedId, targetStatusSlug, Math.max(0, targetOrder))
     },
-    [persistTaskMove]
+    [allColumns, persistTaskMove]
   )
 
   const handleOpenCreate = useCallback((status: string) => {
@@ -1251,6 +1303,7 @@ export function TaskKanbanBoard({
       setIsCreatingTask(true)
       setCreatingError(null)
 
+      const targetColumn = allColumns.find((col) => col.value === status)
       const columnTasks = tasksByStatus[status] || []
       const maxOrder = columnTasks.reduce((max, t) => Math.max(max, t.order ?? 0), 0)
       const nextOrder = columnTasks.length === 0 ? 0 : maxOrder + 1
@@ -1258,7 +1311,7 @@ export function TaskKanbanBoard({
       const payload: Record<string, unknown> = {
         title: draft.title,
         slug: buildUniqueTaskSlug(draft.title, tasks),
-        status,
+        status: targetColumn?.id ?? status,
         priority: draft.priority,
         order: nextOrder,
       }
@@ -1323,6 +1376,7 @@ export function TaskKanbanBoard({
       }
     },
     [
+      allColumns,
       apiRoute,
       columnExtraLimits,
       columnLimit,

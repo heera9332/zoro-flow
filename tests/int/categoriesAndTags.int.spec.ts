@@ -333,7 +333,7 @@ describe('Categories and Tags Collections & Relationships', () => {
         data: {
           title: 'Implement Category Filtering UI',
           slug: `category-filter-ui-${Date.now()}`,
-          status: 'todo',
+          status: seededData.taskStatuses['todo'] as number,
           priority: 'medium',
           assignee: devUser.id,
           createdBy: devUser.id,

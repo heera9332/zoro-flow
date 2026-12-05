@@ -7,6 +7,92 @@ interface TimeEntryInput {
   hours?: number | string | null
 }
 
+export interface ResolvedTaskStatusInfo {
+  id: string | number
+  slug: string
+  name: string
+}
+
+/**
+ * Resolves a task status relationship ID, populated doc, or status slug into `{ id, slug, name }`.
+ */
+export async function resolveTaskStatusInfo(
+  payload: PayloadRequest['payload'],
+  value: unknown
+): Promise<ResolvedTaskStatusInfo | null> {
+  if (value === undefined || value === null || value === '') return null
+
+  if (typeof value === 'object' && 'id' in value) {
+    const obj = value as { id: string | number; slug?: string; name?: string }
+    if (typeof obj.slug === 'string' && obj.slug) {
+      return {
+        id: obj.id,
+        slug: obj.slug,
+        name: obj.name || obj.slug,
+      }
+    }
+    const found = await payload
+      .findByID({
+        collection: 'task-statuses',
+        id: obj.id,
+        depth: 0,
+        overrideAccess: true,
+      })
+      .catch(() => null)
+    if (!found) return null
+    return {
+      id: found.id,
+      slug: found.slug,
+      name: found.name,
+    }
+  }
+
+  const isNumericId =
+    typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value.trim()))
+
+  if (isNumericId) {
+    const idValue = typeof value === 'number' ? value : Number(value.trim())
+    const found = await payload
+      .findByID({
+        collection: 'task-statuses',
+        id: idValue,
+        depth: 0,
+        overrideAccess: true,
+      })
+      .catch(() => null)
+    if (!found) return null
+    return {
+      id: found.id,
+      slug: found.slug,
+      name: found.name,
+    }
+  }
+
+  if (typeof value === 'string') {
+    const slug = value.trim()
+    const res = await payload.find({
+      collection: 'task-statuses',
+      where: {
+        slug: {
+          equals: slug,
+        },
+      },
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+    })
+    const doc = res.docs[0]
+    if (!doc) return null
+    return {
+      id: doc.id,
+      slug: doc.slug,
+      name: doc.name,
+    }
+  }
+
+  return null
+}
+
 /**
  * Sums time entry hours rounded to 2 decimal places.
  */
@@ -72,10 +158,19 @@ export async function validateTaskPermissionsAndScope({
   }
 
   // 3. Enforce tasks.complete permission when completing or reopening
+  const nextStatusInfo = 'status' in data ? await resolveTaskStatusInfo(req.payload, data.status) : null
+  const prevStatusInfo =
+    operation === 'update' && originalDoc
+      ? await resolveTaskStatusInfo(req.payload, originalDoc.status)
+      : null
+
   if (operation === 'update' && originalDoc) {
-    const isCompleting = data.status === 'completed' && originalDoc.status !== 'completed'
+    const isCompleting =
+      nextStatusInfo?.slug === 'completed' && prevStatusInfo?.slug !== 'completed'
     const isReopening =
-      originalDoc.status === 'completed' && data.status && data.status !== 'completed'
+      prevStatusInfo?.slug === 'completed' &&
+      Boolean(nextStatusInfo?.slug) &&
+      nextStatusInfo?.slug !== 'completed'
 
     if (isCompleting || isReopening) {
       const canComplete = await hasPermission(req, 'tasks.complete')
@@ -83,7 +178,7 @@ export async function validateTaskPermissionsAndScope({
         throw new Error('You do not have permission to change task completion status')
       }
     }
-  } else if (operation === 'create' && data.status === 'completed') {
+  } else if (operation === 'create' && nextStatusInfo?.slug === 'completed') {
     const canComplete = await hasPermission(req, 'tasks.complete')
     if (!canComplete) {
       throw new Error('You do not have permission to create tasks directly in completed status')
@@ -123,16 +218,20 @@ export async function dispatchTaskNotifications({
   operation,
   previousDoc,
 }: {
-  doc: Record<string, unknown> & { id: string | number; title?: string; status?: string; priority?: string }
+  doc: Record<string, unknown> & { id: string | number; title?: string; status?: unknown; priority?: string }
   req: PayloadRequest
   operation: 'create' | 'update'
-  previousDoc?: Record<string, unknown> & { status?: string }
+  previousDoc?: Record<string, unknown> & { status?: unknown }
 }): Promise<void> {
   const currentAssignee = getRelationId(doc.assignee)
   const previousAssignee = previousDoc ? getRelationId(previousDoc.assignee) : undefined
   const creatorId = getRelationId(doc.createdBy)
   const projectId = getRelationId(doc.project)
   const actorId = req.user?.id
+  const currentStatus = await resolveTaskStatusInfo(req.payload, doc.status)
+  const previousStatus = previousDoc
+    ? await resolveTaskStatusInfo(req.payload, previousDoc.status)
+    : null
 
   // a) Task assigned / reassigned notification
   if (currentAssignee) {
@@ -148,7 +247,7 @@ export async function dispatchTaskNotifications({
           senderId: actorId,
           type: 'task_assigned',
           title: `You were assigned to task: "${doc.title}"`,
-          message: `Status: ${doc.status} | Priority: ${doc.priority}`,
+          message: `Status: ${currentStatus?.slug || String(doc.status || '')} | Priority: ${doc.priority}`,
           link: `/admin/collections/tasks/${doc.id}`,
           taskId: doc.id,
           projectId,
@@ -161,8 +260,8 @@ export async function dispatchTaskNotifications({
   // b) Task completed notification
   if (
     operation === 'update' &&
-    doc.status === 'completed' &&
-    previousDoc?.status !== 'completed' &&
+    currentStatus?.slug === 'completed' &&
+    previousStatus?.slug !== 'completed' &&
     creatorId
   ) {
     await createNotification(

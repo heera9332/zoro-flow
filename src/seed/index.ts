@@ -67,7 +67,15 @@ export async function seedAll(payload: Payload): Promise<{
 
   // 7. Seed Tasks
   payload.logger.info('Seeding default tasks...')
-  const taskDocs = await seedTasks(payload, teamDocs, userDocs, projectDocs, categoryDocs, tagDocs)
+  const taskDocs = await seedTasks(
+    payload,
+    teamDocs,
+    userDocs,
+    projectDocs,
+    categoryDocs,
+    tagDocs,
+    taskStatusDocs
+  )
   payload.logger.info(`✓ Seeded ${Object.keys(taskDocs).length} sample tasks.`)
 
   // 8. Seed Comments

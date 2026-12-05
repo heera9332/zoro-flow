@@ -15,7 +15,6 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { HeadingFeatureClient as HeadingFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ParagraphFeatureClient as ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
-import { TaskStatusField as TaskStatusField_4523c46f0c14fa7c4e3b446fee480657 } from '@/collections/tasks/components/TaskStatusField'
 import { TasksListView as TasksListView_6ef95ff9f5cb656904bcaa7deb19ed04 } from '@/collections/tasks/components/TasksListView'
 import { NotificationBell as NotificationBell_1d51538668b30a75f941bb5242e1c13d } from '@/collections/notifications/components/NotificationBell'
 import { DashboardSummary as DashboardSummary_9d8a373d62d0be7b819255d776e20826 } from '@/components/dashboard/DashboardSummary'
@@ -40,7 +39,6 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#HeadingFeatureClient": HeadingFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ParagraphFeatureClient": ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
-  "@/collections/tasks/components/TaskStatusField#TaskStatusField": TaskStatusField_4523c46f0c14fa7c4e3b446fee480657,
   "@/collections/tasks/components/TasksListView#TasksListView": TasksListView_6ef95ff9f5cb656904bcaa7deb19ed04,
   "@/collections/notifications/components/NotificationBell#NotificationBell": NotificationBell_1d51538668b30a75f941bb5242e1c13d,
   "@/components/dashboard/DashboardSummary#DashboardSummary": DashboardSummary_9d8a373d62d0be7b819255d776e20826,

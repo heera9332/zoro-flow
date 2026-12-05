@@ -110,8 +110,26 @@ export async function seedTasks(
   projectDocs: Record<string, string | number>,
   categoryDocs?: Record<string, string | number>,
   tagDocs?: Record<string, string | number>,
+  taskStatusDocs?: Record<string, string | number>,
 ): Promise<Record<string, string | number>> {
   const taskDocs: Record<string, string | number> = {}
+  const resolvedStatuses: Record<string, string | number> = { ...(taskStatusDocs || {}) }
+
+  const getStatusId = async (slug: string): Promise<string | number | undefined> => {
+    if (resolvedStatuses[slug]) return resolvedStatuses[slug]
+    const found = await payload.find({
+      collection: 'task-statuses',
+      where: { slug: { equals: slug } },
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+    })
+    if (found.docs[0]) {
+      resolvedStatuses[slug] = found.docs[0].id
+      return found.docs[0].id
+    }
+    return undefined
+  }
 
   for (const item of defaultTasks) {
     const teamId = teamDocs[item.teamSlug]
@@ -127,6 +145,8 @@ export async function seedTasks(
       : []
 
     if (!creatorId) continue
+    const statusId = await getStatusId(item.status)
+    if (!statusId) continue
 
     const existing = await payload.find({
       collection: 'tasks',
@@ -154,7 +174,7 @@ export async function seedTasks(
           description: item.description ? createLexicalContent(item.description) : undefined,
           project: projectId ? (projectId as any) : undefined,
           parentTask: parentTaskId ? (parentTaskId as any) : undefined,
-          status: item.status,
+          status: statusId as any,
           priority: item.priority,
           team: teamId ? (teamId as any) : undefined,
           assignee: assigneeId ? (assigneeId as any) : undefined,
@@ -176,7 +196,7 @@ export async function seedTasks(
           description: item.description ? createLexicalContent(item.description) : undefined,
           project: projectId ? (projectId as any) : undefined,
           parentTask: parentTaskId ? (parentTaskId as any) : undefined,
-          status: item.status,
+          status: statusId as any,
           priority: item.priority,
           team: teamId ? (teamId as any) : undefined,
           assignee: assigneeId ? (assigneeId as any) : undefined,

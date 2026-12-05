@@ -707,7 +707,7 @@ export interface Task {
    * Task category
    */
   category?: (number | null) | Category;
-  status: string;
+  status: number | TaskStatus;
   priority: 'low' | 'medium' | 'high' | 'urgent';
   assignee?: (number | null) | User;
   createdBy?: (number | null) | User;

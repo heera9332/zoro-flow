@@ -31,12 +31,12 @@ export const taskStatusesHooks: NonNullable<CollectionConfig['hooks']> = {
         throw new Error('Default system task statuses cannot be deleted')
       }
 
-      if (statusDoc?.slug) {
+      if (statusDoc?.id) {
         const linkedTasks = await req.payload.find({
           collection: 'tasks',
           where: {
             status: {
-              equals: statusDoc.slug,
+              equals: statusDoc.id,
             },
           },
           depth: 0,

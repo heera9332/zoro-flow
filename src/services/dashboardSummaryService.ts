@@ -119,15 +119,32 @@ async function loadTasksSummary({
   const todayIso = getStartOfTodayIso()
   const todayMs = new Date(todayIso).getTime()
 
-  const [statusesRes, totalRes, myOpenRes, overdueRes, recentRes] = await Promise.all([
-    payload.find({
-      collection: 'task-statuses',
-      user,
-      overrideAccess: false,
-      depth: 0,
-      limit: 100,
-      sort: 'order',
-    }),
+  const statusesRes = await payload.find({
+    collection: 'task-statuses',
+    user,
+    overrideAccess: false,
+    depth: 0,
+    limit: 100,
+    sort: 'order',
+  })
+
+  const statusDocs: Array<{ id?: string | number; slug: string; label: string; color: string }> =
+    statusesRes.docs.length > 0
+      ? statusesRes.docs.map((doc: TaskStatus) => ({
+          id: doc.id,
+          slug: doc.slug,
+          label: doc.name,
+          color: doc.color || '#64748B',
+        }))
+      : DEFAULT_TASK_COLUMNS.map((c) => ({
+          slug: c.value,
+          label: c.label,
+          color: c.color,
+        }))
+
+  const completedStatusId = statusDocs.find((d) => d.slug === 'completed')?.id
+
+  const [totalRes, myOpenRes, overdueRes, recentRes] = await Promise.all([
     payload.count({
       collection: 'tasks',
       user,
@@ -137,23 +154,27 @@ async function loadTasksSummary({
       collection: 'tasks',
       user,
       overrideAccess: false,
-      where: {
-        and: [
-          { assignee: { equals: user.id } },
-          { status: { not_equals: 'completed' } },
-        ],
-      },
+      where: completedStatusId
+        ? {
+            and: [
+              { assignee: { equals: user.id } },
+              { status: { not_equals: completedStatusId } },
+            ],
+          }
+        : { assignee: { equals: user.id } },
     }),
     payload.count({
       collection: 'tasks',
       user,
       overrideAccess: false,
-      where: {
-        and: [
-          { status: { not_equals: 'completed' } },
-          { dueDate: { less_than: todayIso } },
-        ],
-      },
+      where: completedStatusId
+        ? {
+            and: [
+              { status: { not_equals: completedStatusId } },
+              { dueDate: { less_than: todayIso } },
+            ],
+          }
+        : { dueDate: { less_than: todayIso } },
     }),
     payload.find({
       collection: 'tasks',
@@ -165,49 +186,32 @@ async function loadTasksSummary({
     }),
   ])
 
-  const statusDocs: Array<{ slug: string; label: string; color: string }> =
-    statusesRes.docs.length > 0
-      ? statusesRes.docs.map((doc: TaskStatus) => ({
-          slug: doc.slug,
-          label: doc.name,
-          color: doc.color || '#64748B',
-        }))
-      : DEFAULT_TASK_COLUMNS.map((c) => ({
-          slug: c.value,
-          label: c.label,
-          color: c.color,
-        }))
-
   const perStatusCounts = await Promise.all(
     statusDocs.map(async (s) => {
+      if (!s.id) {
+        return { slug: s.slug, label: s.label, color: s.color, count: 0 }
+      }
       const res = await payload.count({
         collection: 'tasks',
         user,
         overrideAccess: false,
         where: {
           status: {
-            equals: s.slug,
+            equals: s.id,
           },
         },
       })
       return {
-        ...s,
+        slug: s.slug,
+        label: s.label,
+        color: s.color,
         count: res.totalDocs,
       }
     })
   )
 
-  const completedEntry = perStatusCounts.find((s) => s.slug === 'completed')
-  let completedCount = completedEntry?.count ?? 0
-  if (!completedEntry) {
-    const completedRes = await payload.count({
-      collection: 'tasks',
-      user,
-      overrideAccess: false,
-      where: { status: { equals: 'completed' } },
-    })
-    completedCount = completedRes.totalDocs
-  }
+  const completedCount =
+    perStatusCounts.find((s) => s.slug === 'completed')?.count ?? 0
 
   return {
     total: totalRes.totalDocs,
@@ -216,14 +220,22 @@ async function loadTasksSummary({
     completedCount,
     byStatus: perStatusCounts,
     recent: recentRes.docs.map((task: Task) => {
+      const statusSlug =
+        typeof task.status === 'object' && task.status !== null && 'slug' in task.status
+          ? task.status.slug
+          : statusDocs.find((s) => String(s.id) === String(task.status))?.slug || 'todo'
+      const statusLabel =
+        typeof task.status === 'object' && task.status !== null && 'name' in task.status
+          ? task.status.name
+          : statusSlug
       const dueMs = task.dueDate ? new Date(task.dueDate).getTime() : NaN
       const overdue =
-        task.status !== 'completed' && Number.isFinite(dueMs) && dueMs < todayMs
+        statusSlug !== 'completed' && Number.isFinite(dueMs) && dueMs < todayMs
 
       return {
         id: task.id,
         title: task.title,
-        status: task.status,
+        status: statusLabel,
         priority: task.priority,
         dueDate: task.dueDate || null,
         overdue,

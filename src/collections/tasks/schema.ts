@@ -79,21 +79,12 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
     },
     {
       name: 'status',
-      type: 'text',
-      defaultValue: 'todo',
+      type: 'relationship',
+      relationTo: 'task-statuses',
       required: true,
       index: true,
-      validate: (value: unknown) => {
-        if (typeof value !== 'string' || !value.trim()) {
-          return 'Status is required'
-        }
-        return true
-      },
       admin: {
         position: 'sidebar',
-        components: {
-          Field: '@/collections/tasks/components/TaskStatusField#TaskStatusField',
-        },
       },
     },
     {

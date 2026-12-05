@@ -108,7 +108,7 @@ describe('Asynchronous Audit Log System via Payload Job Queue', () => {
       data: {
         title: 'Task for Lifecycle Audit',
         slug: uniqueSlug,
-        status: 'todo',
+        status: seededData.taskStatuses['todo'] as number,
         priority: 'medium',
         assignee: pmUser.id,
         createdBy: pmUser.id,
@@ -122,7 +122,7 @@ describe('Asynchronous Audit Log System via Payload Job Queue', () => {
       collection: 'tasks',
       id: task.id,
       data: {
-        status: 'in-progress',
+        status: seededData.taskStatuses['in-progress'] as number,
         assignee: devUser.id,
       },
       user: pmUser,

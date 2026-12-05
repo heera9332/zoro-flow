@@ -335,7 +335,7 @@ describe('Categorized Notification Preferences & Event Filtering', () => {
           title: 'Suppressed Task Assignment',
           slug: slug1,
           assignee: devUser.id,
-          status: 'todo',
+          status: seededData.taskStatuses['todo'] as number,
           priority: 'medium',
           project: sampleProjectId as number,
         },
@@ -372,7 +372,7 @@ describe('Categorized Notification Preferences & Event Filtering', () => {
           title: 'Delivered Task Assignment',
           slug: slug2,
           assignee: devUser.id,
-          status: 'todo',
+          status: seededData.taskStatuses['todo'] as number,
           priority: 'high',
           project: sampleProjectId as number,
         },
@@ -497,7 +497,7 @@ describe('Categorized Notification Preferences & Event Filtering', () => {
         data: {
           title: 'Status Change Test (Disabled)',
           slug: slug1,
-          status: 'in-progress',
+          status: seededData.taskStatuses['in-progress'] as number,
           priority: 'low',
           project: sampleProjectId as number,
           assignee: devUser.id,
@@ -510,7 +510,7 @@ describe('Categorized Notification Preferences & Event Filtering', () => {
       await payload.update({
         collection: 'tasks',
         id: task1.id,
-        data: { status: 'completed' },
+        data: { status: seededData.taskStatuses['completed'] as number },
         user: devUser,
         overrideAccess: false,
       })
@@ -550,7 +550,7 @@ describe('Categorized Notification Preferences & Event Filtering', () => {
         data: {
           title: 'Status Change Test (Enabled)',
           slug: slug2,
-          status: 'in-progress',
+          status: seededData.taskStatuses['in-progress'] as number,
           priority: 'low',
           project: sampleProjectId as number,
           assignee: devUser.id,
@@ -562,7 +562,7 @@ describe('Categorized Notification Preferences & Event Filtering', () => {
       await payload.update({
         collection: 'tasks',
         id: task2.id,
-        data: { status: 'completed' },
+        data: { status: seededData.taskStatuses['completed'] as number },
         user: devUser,
         overrideAccess: false,
       })

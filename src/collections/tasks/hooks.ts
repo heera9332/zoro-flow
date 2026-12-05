@@ -6,12 +6,13 @@ import { logAuditEvent } from '@/services/auditService'
 import {
   calculateLoggedHours,
   dispatchTaskNotifications,
+  resolveTaskStatusInfo,
   validateTaskPermissionsAndScope,
 } from './feature'
 
 export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
   beforeValidate: [
-    ({ data, req, operation }) => {
+    async ({ data, req, operation, originalDoc }) => {
       if (!data) return data
 
       if (operation === 'create' && req.user?.id && !data.createdBy) {
@@ -20,9 +21,34 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
 
       applyAutoSlug(data, 'title')
 
-      if (data.status === 'completed' && !data.completedAt) {
+      // Default to 'todo' status on create and normalize slug string -> relationship ID
+      const statusInput =
+        operation === 'create' && (data.status === undefined || data.status === null || data.status === '')
+          ? 'todo'
+          : data.status
+
+      const resolvedStatus =
+        statusInput !== undefined && statusInput !== null && statusInput !== ''
+          ? await resolveTaskStatusInfo(req.payload, statusInput)
+          : null
+
+      if (resolvedStatus) {
+        data.status = resolvedStatus.id
+      }
+
+      const effectiveStatusSlug =
+        resolvedStatus?.slug ??
+        (originalDoc?.status
+          ? (await resolveTaskStatusInfo(req.payload, originalDoc.status))?.slug
+          : undefined)
+
+      if (effectiveStatusSlug === 'completed' && !data.completedAt && !originalDoc?.completedAt) {
         data.completedAt = new Date().toISOString()
-      } else if (data.status && data.status !== 'completed' && data.completedAt) {
+      } else if (
+        effectiveStatusSlug &&
+        effectiveStatusSlug !== 'completed' &&
+        (data.completedAt || originalDoc?.completedAt)
+      ) {
         data.completedAt = null
       }
 
@@ -45,6 +71,11 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
   ],
   afterChange: [
     async ({ doc, req, operation, previousDoc }) => {
+      const currentStatusInfo = await resolveTaskStatusInfo(req.payload, doc.status)
+      const prevStatusInfo = previousDoc
+        ? await resolveTaskStatusInfo(req.payload, previousDoc.status)
+        : null
+
       await logAuditEvent({
         req,
         action: `tasks.${operation}`,
@@ -52,7 +83,7 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
         resourceId: String(doc.id),
         details: {
           title: doc.title,
-          status: doc.status,
+          status: currentStatusInfo?.slug ?? getRelationId(doc.status),
           priority: doc.priority,
           category: getRelationId(doc.category),
           assignee: getRelationId(doc.assignee),
@@ -63,7 +94,7 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
       })
 
       if (operation === 'update' && previousDoc) {
-        if (previousDoc.status !== doc.status) {
+        if (String(prevStatusInfo?.id ?? '') !== String(currentStatusInfo?.id ?? '')) {
           void logAuditEvent({
             req,
             action: 'tasks.status_change',
@@ -71,8 +102,8 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
             resourceId: String(doc.id),
             details: {
               title: doc.title,
-              oldStatus: previousDoc.status,
-              newStatus: doc.status,
+              oldStatus: prevStatusInfo?.slug ?? getRelationId(previousDoc.status),
+              newStatus: currentStatusInfo?.slug ?? getRelationId(doc.status),
             },
           })
         }
