@@ -90,6 +90,9 @@ export default buildConfig({
     Media,
   ],
   editor: defaultLexical,
+  graphQL: {
+    disable: true,
+  },
   email: mailHost
     ? nodemailerAdapter({
         defaultFromAddress: process.env.MAIL_FROM_ADDRESS || 'noreply@example.com',
