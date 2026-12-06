@@ -67,6 +67,11 @@ export const taskSeriesSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
       name: 'startDate',
       type: 'date',
       required: true,
+      admin: {
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
+      },
     },
     {
       name: 'endType',
@@ -83,6 +88,9 @@ export const taskSeriesSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
       type: 'date',
       admin: {
         condition: (_, siblingData) => siblingData?.endType === 'date',
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
       },
     },
     {
@@ -145,6 +153,9 @@ export const taskSeriesSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
       admin: {
         position: 'sidebar',
         readOnly: true,
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
       },
     },
     {
@@ -154,6 +165,9 @@ export const taskSeriesSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
       admin: {
         position: 'sidebar',
         readOnly: true,
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
       },
     },
     {

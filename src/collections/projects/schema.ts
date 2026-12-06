@@ -124,6 +124,9 @@ export const projectsSchema: Omit<CollectionConfig, 'hooks'> = {
           type: 'date',
           admin: {
             width: '33%',
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
           },
         },
         {
@@ -131,6 +134,9 @@ export const projectsSchema: Omit<CollectionConfig, 'hooks'> = {
           type: 'date',
           admin: {
             width: '33%',
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
           },
         },
         {
@@ -138,6 +144,9 @@ export const projectsSchema: Omit<CollectionConfig, 'hooks'> = {
           type: 'date',
           admin: {
             width: '33%',
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
           },
         },
       ],

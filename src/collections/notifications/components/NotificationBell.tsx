@@ -66,7 +66,12 @@ function formatRelativeTime(dateInput: string): string {
   if (diffDays === 1) return 'Yesterday'
   if (diffDays < 7) return `${diffDays}d ago`
 
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
 }
 
 function getTimeBucket(dateInput: string): 'Today' | 'Yesterday' | 'Earlier' {

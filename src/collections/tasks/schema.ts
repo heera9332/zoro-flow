@@ -148,6 +148,9 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
           type: 'date',
           admin: {
             width: '33%',
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
           },
         },
         {
@@ -156,6 +159,9 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
           index: true,
           admin: {
             width: '33%',
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
           },
         },
         {
@@ -164,6 +170,9 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
           admin: {
             width: '33%',
             readOnly: true,
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
           },
         },
       ],
@@ -197,6 +206,9 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
           type: 'date',
           admin: {
             condition: (_, siblingData) => Boolean(siblingData?.taskSeries),
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
           },
         },
         {
@@ -304,6 +316,11 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
           type: 'date',
           required: true,
           defaultValue: () => new Date().toISOString(),
+          admin: {
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
+          },
         },
         {
           name: 'note',

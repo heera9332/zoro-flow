@@ -171,6 +171,9 @@ export const notificationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> 
       admin: {
         position: 'sidebar',
         readOnly: true,
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
       },
     },
   ],

@@ -641,7 +641,11 @@ export const NotesWorkspace: React.FC<{ newDocumentURL: string }> = ({ newDocume
 
                   <div className="notes-card__footer">
                     <span className="notes-card__date">
-                      Updated {new Date(note.updatedAt).toLocaleDateString()}
+                      Updated{' '}
+                      {new Date(note.updatedAt).toLocaleString(undefined, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
                     </span>
 
                     <div className="notes-card__actions">

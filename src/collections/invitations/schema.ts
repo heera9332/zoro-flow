@@ -121,6 +121,9 @@ export const invitationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = 
       admin: {
         position: 'sidebar',
         description: 'Expiration date for this invitation link.',
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
       },
     },
     {
@@ -129,6 +132,9 @@ export const invitationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = 
       admin: {
         position: 'sidebar',
         readOnly: true,
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
       },
       access: {
         update: () => false,
@@ -169,6 +175,9 @@ export const invitationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = 
       admin: {
         position: 'sidebar',
         readOnly: true,
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
       },
       access: {
         update: () => false,

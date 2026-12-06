@@ -228,6 +228,11 @@ export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
                 {
                   name: 'connectedAt',
                   type: 'date',
+                  admin: {
+                    date: {
+                      pickerAppearance: 'dayAndTime',
+                    },
+                  },
                 },
               ],
             },

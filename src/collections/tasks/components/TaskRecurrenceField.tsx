@@ -270,7 +270,10 @@ export const TaskRecurrenceField: React.FC = () => {
               {series.nextOccurrenceDate && (
                 <div className="task-recurrence-field__row">
                   <strong>Next due:</strong>{' '}
-                  {new Date(series.nextOccurrenceDate).toLocaleDateString()}
+                  {new Date(series.nextOccurrenceDate).toLocaleString(undefined, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
                 </div>
               )}
             </>
@@ -418,10 +421,10 @@ export const TaskRecurrenceField: React.FC = () => {
 
               {endType === 'date' && (
                 <label className="task-recurrence-field__control">
-                  <span>End Date</span>
+                  <span>End Date &amp; Time</span>
                   <input
                     onChange={(e) => setEndDate(e.target.value)}
-                    type="date"
+                    type="datetime-local"
                     value={endDate}
                   />
                 </label>

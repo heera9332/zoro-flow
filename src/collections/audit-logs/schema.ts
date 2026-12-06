@@ -50,6 +50,11 @@ export const auditLogsSchema: Omit<CollectionConfig, 'hooks'> = {
       required: true,
       defaultValue: () => new Date().toISOString(),
       index: true,
+      admin: {
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
+      },
     },
   ],
   timestamps: true,

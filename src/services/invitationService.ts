@@ -337,10 +337,12 @@ export async function sendInvitationEmail({
   const safeInviter = escapeHtml(inviterName)
   const safeRoles = escapeHtml(roleNames.join(', '))
   const safeUrl = escapeHtml(inviteUrl)
-  const expiryLabel = new Date(expiresAt).toLocaleDateString('en-US', {
+  const expiryLabel = new Date(expiresAt).toLocaleString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   })
 
   const detailsLines: string[] = [`<li><strong>Role(s):</strong> ${safeRoles}</li>`]

@@ -154,12 +154,15 @@ function formatDueDate(
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const isOverdue = status !== 'completed' && date.getTime() < today.getTime()
+  const isOverdue = status !== 'completed' && date.getTime() < Date.now()
 
   return {
-    text: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    text: date.toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
     overdue: isOverdue,
   }
 }
@@ -371,11 +374,11 @@ function InlineTaskComposer({
         </select>
 
         <input
-          aria-label="Due date"
+          aria-label="Due date and time"
           className="task-kanban-inline-form__date"
           disabled={isSubmitting}
           onChange={(e) => setDueDate(e.target.value)}
-          type="date"
+          type="datetime-local"
           value={dueDate}
         />
       </div>
@@ -1317,7 +1320,10 @@ export function TaskKanbanBoard({
       }
 
       if (draft.dueDate) {
-        payload.dueDate = new Date(`${draft.dueDate}T00:00:00.000Z`).toISOString()
+        const parsedDueDate = new Date(draft.dueDate)
+        if (!Number.isNaN(parsedDueDate.getTime())) {
+          payload.dueDate = parsedDueDate.toISOString()
+        }
       }
       if (onlyMyTasks && userId) {
         payload.assignee = userId
