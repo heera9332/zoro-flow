@@ -26,6 +26,7 @@ import { NotificationBell as NotificationBell_1d51538668b30a75f941bb5242e1c13d }
 import { GoogleLoginSection as GoogleLoginSection_04e1509d4923572ab24a38ba7a17fdc8 } from '@/components/auth/GoogleLoginSection'
 import { DashboardSummary as DashboardSummary_9d8a373d62d0be7b819255d776e20826 } from '@/components/dashboard/DashboardSummary'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
+import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
@@ -56,5 +57,6 @@ export const importMap = {
   "@/collections/notifications/components/NotificationBell#NotificationBell": NotificationBell_1d51538668b30a75f941bb5242e1c13d,
   "@/components/auth/GoogleLoginSection#GoogleLoginSection": GoogleLoginSection_04e1509d4923572ab24a38ba7a17fdc8,
   "@/components/dashboard/DashboardSummary#DashboardSummary": DashboardSummary_9d8a373d62d0be7b819255d776e20826,
-  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
+  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
+  "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24
 }

@@ -1,6 +1,7 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
+import { s3Storage } from '@payloadcms/storage-s3'
 import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
@@ -38,6 +39,13 @@ const dirname = path.dirname(filename)
 const mailHost = process.env.MAIL_HOST
 const mailPort = Number(process.env.MAIL_PORT || 465)
 const isSecure = process.env.MAIL_ENCRYPTION === 'ssl' || mailPort === 465
+
+const s3Bucket = process.env.S3_BUCKET
+const s3Endpoint = process.env.S3_ENDPOINT
+const s3Region = process.env.S3_REGION || 'us-east-1'
+const s3AccessKey = process.env.S3_ACCESS_KEY
+const s3SecretKey = process.env.S3_SECRET_KEY
+const isS3Configured = Boolean(s3Bucket && s3AccessKey && s3SecretKey)
 
 export default buildConfig({
   
@@ -123,5 +131,26 @@ export default buildConfig({
     ],
   },
   sharp,
-  plugins: [],
+  plugins: [
+    s3Storage({
+      enabled: isS3Configured,
+      collections: {
+        media: true,
+      },
+      bucket: s3Bucket || '',
+      config: {
+        credentials: {
+          accessKeyId: s3AccessKey || '',
+          secretAccessKey: s3SecretKey || '',
+        },
+        region: s3Region,
+        ...(s3Endpoint
+          ? {
+              endpoint: s3Endpoint,
+              forcePathStyle: true,
+            }
+          : {}),
+      },
+    }),
+  ],
 })
