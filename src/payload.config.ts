@@ -36,6 +36,43 @@ import { sendNotificationEmailTask } from './jobs/sendNotificationEmailTask'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const isProductionRuntime =
+  process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build'
+
+const payloadSecret = process.env.PAYLOAD_SECRET?.trim() || ''
+const databaseUrl = process.env.DATABASE_URL?.trim() || ''
+
+if (isProductionRuntime) {
+  if (!payloadSecret || payloadSecret === 'YOUR_SECRET_HERE' || payloadSecret.length < 16) {
+    throw new Error(
+      'PAYLOAD_SECRET must be configured with a strong secret (at least 16 characters) in production.',
+    )
+  }
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL must be configured in production.')
+  }
+}
+
+function resolveSiteOrigin(rawSiteUrl?: string): string | undefined {
+  const trimmed = rawSiteUrl?.trim()
+  if (!trimmed) return undefined
+  try {
+    return new URL(trimmed).origin
+  } catch {
+    return undefined
+  }
+}
+
+const siteOrigin = resolveSiteOrigin(process.env.SITE_URL)
+const allowedOrigins = Array.from(
+  new Set([
+    ...(siteOrigin ? [siteOrigin] : []),
+    ...(process.env.NODE_ENV !== 'production'
+      ? ['http://localhost:3000', 'http://127.0.0.1:3000']
+      : []),
+  ]),
+)
+
 const mailHost = process.env.MAIL_HOST
 const mailPort = Number(process.env.MAIL_PORT || 465)
 const isSecure = process.env.MAIL_ENCRYPTION === 'ssl' || mailPort === 465
@@ -48,7 +85,8 @@ const s3SecretKey = process.env.S3_SECRET_KEY
 const isS3Configured = Boolean(s3Bucket && s3AccessKey && s3SecretKey)
 
 export default buildConfig({
-  
+  ...(process.env.NODE_ENV === 'production' && siteOrigin ? { serverURL: siteOrigin } : {}),
+  ...(allowedOrigins.length > 0 ? { cors: allowedOrigins, csrf: allowedOrigins } : {}),
   admin: {
     user: Users.slug,
     autoLogin:
@@ -109,13 +147,15 @@ export default buildConfig({
         },
       })
     : undefined,
-  secret: process.env.PAYLOAD_SECRET || '',
+  secret: payloadSecret,
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: postgresAdapter({
+    push: process.env.NODE_ENV !== 'production',
+    migrationDir: path.resolve(dirname, 'migrations'),
     pool: {
-      connectionString: process.env.DATABASE_URL || '',
+      connectionString: databaseUrl,
     },
   }),
   jobs: {

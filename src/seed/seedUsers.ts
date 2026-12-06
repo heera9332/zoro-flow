@@ -93,6 +93,22 @@ export async function seedUsers(
   roleDocs: Record<string, string | number>,
   teamDocs: Record<string, string | number>
 ): Promise<Record<string, string | number>> {
+  if (process.env.NODE_ENV === 'production') {
+    const requiredPasswordVars = [
+      'ADMIN_DEFAULT_PASSWORD',
+      'PM_DEFAULT_PASSWORD',
+      'DEV_DEFAULT_PASSWORD',
+      'SALES_DEFAULT_PASSWORD',
+      'SUPPORT_DEFAULT_PASSWORD',
+    ]
+    const missing = requiredPasswordVars.filter((key) => !process.env[key]?.trim())
+    if (missing.length > 0) {
+      throw new Error(
+        `Refusing to seed users with default fallback passwords in production. Missing: ${missing.join(', ')}`,
+      )
+    }
+  }
+
   const userDocs: Record<string, string | number> = {}
 
   for (const userConfig of defaultUsers) {
