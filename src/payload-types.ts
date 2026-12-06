@@ -130,9 +130,11 @@ export interface Config {
   };
   fallbackLocale: null;
   globals: {
+    'app-appearance': AppAppearance;
     'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
+    'app-appearance': AppAppearanceSelect<false> | AppAppearanceSelect<true>;
     'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
   locale: null;
@@ -2204,6 +2206,45 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * System-wide appearance settings applied across ZoroFlow: accent color, light/dark backgrounds, sidebar/card surfaces, and corner radius.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "app-appearance".
+ */
+export interface AppAppearance {
+  id: number;
+  /**
+   * Brand accent color used for primary buttons, active navigation indicators, and highlights (leave blank for default).
+   */
+  primaryColor?: string | null;
+  /**
+   * Main page canvas background in light mode (e.g. #FFFFFF or #F8FAFC).
+   */
+  lightBackground?: string | null;
+  /**
+   * Sidebar and secondary panel surface in light mode (e.g. #F5F5F5 or #F1F5F9).
+   */
+  lightSurface?: string | null;
+  /**
+   * Main page canvas background in dark mode (e.g. #141414 or #0B1120).
+   */
+  darkBackground?: string | null;
+  /**
+   * Sidebar and secondary panel surface in dark mode (e.g. #222222 or #1E293B).
+   */
+  darkSurface?: string | null;
+  /**
+   * Controls roundness of buttons, cards, inputs, modals, and sidebar items.
+   */
+  radiusPreset: 'subtle' | 'sharp' | 'rounded' | 'pill' | 'custom';
+  /**
+   * Medium corner radius in pixels (0–24px). Small and large scales derive automatically.
+   */
+  customRadiusPx?: number | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-jobs-stats".
  */
@@ -2220,6 +2261,22 @@ export interface PayloadJobsStat {
     | null;
   updatedAt?: string | null;
   createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "app-appearance_select".
+ */
+export interface AppAppearanceSelect<T extends boolean = true> {
+  primaryColor?: T;
+  lightBackground?: T;
+  lightSurface?: T;
+  darkBackground?: T;
+  darkSurface?: T;
+  radiusPreset?: T;
+  customRadiusPx?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

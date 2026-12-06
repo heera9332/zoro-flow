@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: #f4f4f5;
+  background: var(--zf-frontend-bg, #f4f4f5);
   color: #18181b;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
@@ -12,9 +12,9 @@
 .invite-card {
   width: 100%;
   max-width: 460px;
-  background: #ffffff;
+  background: var(--zf-frontend-surface, #ffffff);
   border: 1px solid #e4e4e7;
-  border-radius: 12px;
+  border-radius: var(--style-radius-l, 12px);
   padding: 28px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
   font-size: 14px;
@@ -125,10 +125,10 @@
   justify-content: center;
   width: 100%;
   padding: 10px 16px;
-  border-radius: 6px;
+  border-radius: var(--style-radius-s, 6px);
   border: none;
-  background: #18181b;
-  color: #ffffff;
+  background: var(--zf-accent, #18181b);
+  color: var(--zf-accent-fg, #ffffff);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;

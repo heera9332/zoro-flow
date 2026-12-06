@@ -29,6 +29,7 @@ import {
   Users,
 } from './collections'
 import { defaultLexical } from './fields/defaultLexical'
+import { AppAppearance } from './global/app-appearance'
 import { generateRecurringTasksJob } from './jobs/generateRecurringTasksJob'
 import { logAuditTask } from './jobs/logAuditTask'
 import { sendNotificationEmailTask } from './jobs/sendNotificationEmailTask'
@@ -112,8 +113,10 @@ export default buildConfig({
       actions: ['@/collections/notifications/components/NotificationBell#NotificationBell'],
       afterLogin: ['@/components/auth/GoogleLoginSection#GoogleLoginSection'],
       beforeDashboard: ['@/components/dashboard/DashboardSummary#DashboardSummary'],
+      providers: ['@/global/app-appearance/components/AppAppearanceProvider#AppAppearanceProvider'],
     },
   },
+  globals: [AppAppearance],
   collections: [
     Users,
     Invitations,

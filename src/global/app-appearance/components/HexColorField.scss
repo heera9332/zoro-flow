@@ -1,0 +1,118 @@
+.hex-color-field {
+  margin-bottom: var(--base);
+
+  &__control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  &__picker-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--style-radius-s);
+    border: 1px solid var(--theme-elevation-200);
+    background: var(--theme-input-bg);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  &__picker {
+    position: absolute;
+    inset: -4px;
+    width: calc(100% + 8px);
+    height: calc(100% + 8px);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
+
+  &__input {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    height: 40px;
+    min-width: 140px;
+    flex: 1 1 160px;
+    padding: 0 12px;
+    border-radius: var(--style-radius-s);
+    border: 1px solid var(--theme-elevation-150);
+    background: var(--theme-input-bg);
+    color: var(--theme-text);
+
+    &:focus {
+      outline: none;
+      border-color: var(--theme-elevation-450);
+    }
+
+    &:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+  }
+
+  &__clear {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: var(--style-radius-s);
+    border: 1px solid var(--theme-elevation-200);
+    background: var(--theme-elevation-50);
+    color: var(--theme-elevation-700);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--theme-elevation-100);
+      color: var(--theme-text);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  &__swatches {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+
+  &__swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 2px solid var(--theme-bg);
+    box-shadow: 0 0 0 1px var(--theme-elevation-250);
+    cursor: pointer;
+    transition: transform 120ms ease;
+
+    &:hover:not(:disabled) {
+      transform: scale(1.1);
+    }
+
+    &--active {
+      box-shadow:
+        0 0 0 2px var(--theme-bg),
+        0 0 0 4px var(--theme-text);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
+}

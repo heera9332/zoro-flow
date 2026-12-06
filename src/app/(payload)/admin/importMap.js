@@ -22,9 +22,12 @@ import { TaskRecurrenceField as TaskRecurrenceField_468f8cf89d38f9370a552ae4a63f
 import { TasksListView as TasksListView_6ef95ff9f5cb656904bcaa7deb19ed04 } from '@/collections/tasks/components/TasksListView'
 import { TaskSeriesActions as TaskSeriesActions_74759d9a3c45948ed3e4e1f30aa37526 } from '@/collections/task-series/components/TaskSeriesActions'
 import { NotesListView as NotesListView_6d76623fd8b714f91768fc49c655a121 } from '@/collections/notes/components/NotesListView'
+import { AppAppearancePreviewField as AppAppearancePreviewField_03942d346fc2da8eee4c396fa8932150 } from '@/global/app-appearance/components/AppAppearancePreviewField'
+import { HexColorField as HexColorField_b4ff2591f23cdb28a85972fafad64753 } from '@/global/app-appearance/components/HexColorField'
 import { NotificationBell as NotificationBell_1d51538668b30a75f941bb5242e1c13d } from '@/collections/notifications/components/NotificationBell'
 import { GoogleLoginSection as GoogleLoginSection_04e1509d4923572ab24a38ba7a17fdc8 } from '@/components/auth/GoogleLoginSection'
 import { DashboardSummary as DashboardSummary_9d8a373d62d0be7b819255d776e20826 } from '@/components/dashboard/DashboardSummary'
+import { AppAppearanceProvider as AppAppearanceProvider_fe74cf36be08175c93d1cbe372f9c500 } from '@/global/app-appearance/components/AppAppearanceProvider'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 
@@ -54,9 +57,12 @@ export const importMap = {
   "@/collections/tasks/components/TasksListView#TasksListView": TasksListView_6ef95ff9f5cb656904bcaa7deb19ed04,
   "@/collections/task-series/components/TaskSeriesActions#TaskSeriesActions": TaskSeriesActions_74759d9a3c45948ed3e4e1f30aa37526,
   "@/collections/notes/components/NotesListView#NotesListView": NotesListView_6d76623fd8b714f91768fc49c655a121,
+  "@/global/app-appearance/components/AppAppearancePreviewField#AppAppearancePreviewField": AppAppearancePreviewField_03942d346fc2da8eee4c396fa8932150,
+  "@/global/app-appearance/components/HexColorField#HexColorField": HexColorField_b4ff2591f23cdb28a85972fafad64753,
   "@/collections/notifications/components/NotificationBell#NotificationBell": NotificationBell_1d51538668b30a75f941bb5242e1c13d,
   "@/components/auth/GoogleLoginSection#GoogleLoginSection": GoogleLoginSection_04e1509d4923572ab24a38ba7a17fdc8,
   "@/components/dashboard/DashboardSummary#DashboardSummary": DashboardSummary_9d8a373d62d0be7b819255d776e20826,
+  "@/global/app-appearance/components/AppAppearanceProvider#AppAppearanceProvider": AppAppearanceProvider_fe74cf36be08175c93d1cbe372f9c500,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24
 }
