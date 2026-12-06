@@ -71,8 +71,9 @@ export async function validateCommentUpdateAuthorization({
   }
 
   const isAuthor = String(getRelationId(originalDoc.author)) === String(req.user.id)
-  const adminScope = await resolvePermission(req, 'tasks.update')
-  if (!isAuthor && adminScope !== 'all') {
+  const taskAdminScope = await resolvePermission(req, 'tasks.update')
+  const projectAdminScope = await resolvePermission(req, 'projects.update')
+  if (!isAuthor && taskAdminScope !== 'all' && projectAdminScope !== 'all') {
     throw new Error('You can only edit your own comments')
   }
 }

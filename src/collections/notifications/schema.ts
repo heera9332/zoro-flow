@@ -1,6 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { resolvePermission } from '@/access/rbac'
-import { isSuperAdmin } from '@/access/user'
+import { isActiveUser, resolvePermission } from '@/access/rbac'
 
 export const notificationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
   slug: 'notifications',
@@ -11,36 +10,40 @@ export const notificationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> 
   },
   access: {
     read: async ({ req }) => {
-      if (!req.user?.id) return false
-      if (await isSuperAdmin(req)) return true
+      if (!(await isActiveUser(req))) return false
+      const viewScope = await resolvePermission(req, 'settings.view')
+      const manageScope = await resolvePermission(req, 'settings.update')
+      if (viewScope === 'all' || manageScope === 'all') return true
 
       return {
         recipient: {
-          equals: req.user.id,
+          equals: req.user!.id,
         },
       }
     },
     create: async ({ req }) => {
-      if (!req.user?.id) return false
-      if (await isSuperAdmin(req)) return true
-      const adminScope = await resolvePermission(req, 'settings.update')
-      return adminScope === 'all'
+      const manageScope = await resolvePermission(req, 'settings.update')
+      return manageScope === 'all'
     },
     update: async ({ req }) => {
-      if (!req.user?.id) return false
-      if (await isSuperAdmin(req)) return true
+      if (!(await isActiveUser(req))) return false
+      const manageScope = await resolvePermission(req, 'settings.update')
+      if (manageScope === 'all') return true
+
       return {
         recipient: {
-          equals: req.user.id,
+          equals: req.user!.id,
         },
       }
     },
     delete: async ({ req }) => {
-      if (!req.user?.id) return false
-      if (await isSuperAdmin(req)) return true
+      if (!(await isActiveUser(req))) return false
+      const manageScope = await resolvePermission(req, 'settings.update')
+      if (manageScope === 'all') return true
+
       return {
         recipient: {
-          equals: req.user.id,
+          equals: req.user!.id,
         },
       }
     },

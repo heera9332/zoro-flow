@@ -179,6 +179,15 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       { slug: 'documents.view', scope: 'team' },
       { slug: 'documents.upload', scope: 'team' },
       { slug: 'reports.view', scope: 'team' },
+      { slug: 'notes.view', scope: 'own' },
+      { slug: 'notes.create', scope: 'own' },
+      { slug: 'notes.update', scope: 'own' },
+      { slug: 'notes.delete', scope: 'own' },
+      { slug: 'notes.share', scope: 'own' },
+      { slug: 'note-folders.view', scope: 'own' },
+      { slug: 'note-folders.create', scope: 'own' },
+      { slug: 'note-folders.update', scope: 'own' },
+      { slug: 'note-folders.delete', scope: 'own' },
     ]
   )
 
@@ -202,6 +211,15 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       { slug: 'tags.create', scope: 'all' },
       { slug: 'documents.view', scope: 'own' },
       { slug: 'documents.upload', scope: 'own' },
+      { slug: 'notes.view', scope: 'own' },
+      { slug: 'notes.create', scope: 'own' },
+      { slug: 'notes.update', scope: 'own' },
+      { slug: 'notes.delete', scope: 'own' },
+      { slug: 'notes.share', scope: 'own' },
+      { slug: 'note-folders.view', scope: 'own' },
+      { slug: 'note-folders.create', scope: 'own' },
+      { slug: 'note-folders.update', scope: 'own' },
+      { slug: 'note-folders.delete', scope: 'own' },
     ]
   )
 
@@ -229,6 +247,15 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       { slug: 'categories.view', scope: 'all' },
       { slug: 'tags.view', scope: 'all' },
       { slug: 'reports.view', scope: 'own' },
+      { slug: 'notes.view', scope: 'own' },
+      { slug: 'notes.create', scope: 'own' },
+      { slug: 'notes.update', scope: 'own' },
+      { slug: 'notes.delete', scope: 'own' },
+      { slug: 'notes.share', scope: 'own' },
+      { slug: 'note-folders.view', scope: 'own' },
+      { slug: 'note-folders.create', scope: 'own' },
+      { slug: 'note-folders.update', scope: 'own' },
+      { slug: 'note-folders.delete', scope: 'own' },
     ]
   )
 
@@ -247,6 +274,15 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       { slug: 'categories.view', scope: 'all' },
       { slug: 'tags.view', scope: 'all' },
       { slug: 'documents.view', scope: 'team' },
+      { slug: 'notes.view', scope: 'own' },
+      { slug: 'notes.create', scope: 'own' },
+      { slug: 'notes.update', scope: 'own' },
+      { slug: 'notes.delete', scope: 'own' },
+      { slug: 'notes.share', scope: 'own' },
+      { slug: 'note-folders.view', scope: 'own' },
+      { slug: 'note-folders.create', scope: 'own' },
+      { slug: 'note-folders.update', scope: 'own' },
+      { slug: 'note-folders.delete', scope: 'own' },
     ]
   )
 

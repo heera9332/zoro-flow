@@ -154,7 +154,7 @@ function formatDueDate(
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
 
-  const isOverdue = status !== 'completed' && date.getTime() < Date.now()
+  const isOverdue = status !== 'completed' && status !== 'cancelled' && date.getTime() < Date.now()
 
   return {
     text: date.toLocaleString(undefined, {

@@ -1,8 +1,9 @@
 import type { CollectionConfig, Where } from 'payload'
 import {
   noteFolderCreateAccess,
-  noteFolderOwnerAccess,
+  noteFolderDeleteAccess,
   noteFolderReadAccess,
+  noteFolderUpdateAccess,
 } from '@/services/notesService'
 
 export const noteFoldersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
@@ -19,8 +20,8 @@ export const noteFoldersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = 
   access: {
     read: noteFolderReadAccess,
     create: noteFolderCreateAccess,
-    update: noteFolderOwnerAccess,
-    delete: noteFolderOwnerAccess,
+    update: noteFolderUpdateAccess,
+    delete: noteFolderDeleteAccess,
   },
   fields: [
     {

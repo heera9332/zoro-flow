@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { accessFor } from '@/access/rbac'
 
 export const permissionsSchema: Omit<CollectionConfig, 'hooks'> = {
   slug: 'permissions',
@@ -8,7 +9,7 @@ export const permissionsSchema: Omit<CollectionConfig, 'hooks'> = {
     defaultColumns: ['name', 'slug', 'module', 'action', 'isSystem'],
   },
   access: {
-    read: ({ req }) => Boolean(req.user?.id),
+    read: accessFor('permissions.view'),
     create: () => false,
     update: () => false,
     delete: () => false,

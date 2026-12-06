@@ -1,5 +1,5 @@
 import type { Access, Payload, PayloadRequest, Where } from 'payload'
-import { getRelationId } from '@/access/rbac'
+import { getRelationId, hasPermission, isActiveUser } from '@/access/rbac'
 import type { Note, NoteFolder } from '@/payload-types'
 import { logAuditEvent } from '@/services/auditService'
 
@@ -18,20 +18,7 @@ export class NotesError extends Error {
  * Verifies the request belongs to an authenticated user with `active` status.
  */
 export async function isActivePlatformUser(req: PayloadRequest): Promise<boolean> {
-  if (!req.user?.id || !req.payload) return false
-
-  try {
-    const user = await req.payload.findByID({
-      collection: 'users',
-      id: req.user.id,
-      depth: 0,
-      overrideAccess: true,
-      req,
-    })
-    return Boolean(user && user.status === 'active')
-  } catch {
-    return false
-  }
+  return isActiveUser(req)
 }
 
 function extractUniqueIds(values: unknown): Array<string | number> {
@@ -52,10 +39,10 @@ function extractUniqueIds(values: unknown): Array<string | number> {
 }
 
 /**
- * Note Folders access: strictly private to the folder owner (active platform user).
+ * Note Folders access: requires matching `note-folders.*` role permission and strict owner isolation.
  */
 export const noteFolderReadAccess: Access = async ({ req }) => {
-  if (!(await isActivePlatformUser(req))) return false
+  if (!(await hasPermission(req, 'note-folders.view'))) return false
   return {
     owner: {
       equals: req.user!.id,
@@ -63,10 +50,20 @@ export const noteFolderReadAccess: Access = async ({ req }) => {
   }
 }
 
-export const noteFolderCreateAccess: Access = async ({ req }) => isActivePlatformUser(req)
+export const noteFolderCreateAccess: Access = async ({ req }) =>
+  hasPermission(req, 'note-folders.create')
 
-export const noteFolderOwnerAccess: Access = async ({ req }) => {
-  if (!(await isActivePlatformUser(req))) return false
+export const noteFolderUpdateAccess: Access = async ({ req }) => {
+  if (!(await hasPermission(req, 'note-folders.update'))) return false
+  return {
+    owner: {
+      equals: req.user!.id,
+    },
+  }
+}
+
+export const noteFolderDeleteAccess: Access = async ({ req }) => {
+  if (!(await hasPermission(req, 'note-folders.delete'))) return false
   return {
     owner: {
       equals: req.user!.id,
@@ -76,11 +73,12 @@ export const noteFolderOwnerAccess: Access = async ({ req }) => {
 
 /**
  * Notes read access:
+ * - Requires `notes.view` role permission
  * - Private by default (only owner can read private notes, regardless of admin role)
  * - Shared notes (`visibility === 'shared'`) are readable by users listed in `sharedWith`
  */
 export const noteReadAccess: Access = async ({ req }) => {
-  if (!(await isActivePlatformUser(req))) return false
+  if (!(await hasPermission(req, 'notes.view'))) return false
 
   const userId = req.user!.id
   const filter: Where = {
@@ -109,15 +107,16 @@ export const noteReadAccess: Access = async ({ req }) => {
   return filter
 }
 
-export const noteCreateAccess: Access = async ({ req }) => isActivePlatformUser(req)
+export const noteCreateAccess: Access = async ({ req }) => hasPermission(req, 'notes.create')
 
 /**
  * Notes update access:
+ * - Requires `notes.update` role permission
  * - Owner can always update their note
  * - Shared platform members listed in `sharedWithEdit` (and `sharedWith`) on a `shared` note can edit content
  */
 export const noteUpdateAccess: Access = async ({ req }) => {
-  if (!(await isActivePlatformUser(req))) return false
+  if (!(await hasPermission(req, 'notes.update'))) return false
 
   const userId = req.user!.id
   const filter: Where = {
@@ -152,10 +151,10 @@ export const noteUpdateAccess: Access = async ({ req }) => {
 }
 
 /**
- * Notes delete access: only the note owner can delete a note.
+ * Notes delete access: requires `notes.delete` role permission and note ownership.
  */
 export const noteDeleteAccess: Access = async ({ req }) => {
-  if (!(await isActivePlatformUser(req))) return false
+  if (!(await hasPermission(req, 'notes.delete'))) return false
   return {
     owner: {
       equals: req.user!.id,
@@ -532,6 +531,10 @@ export async function updateNoteSharing({
 }): Promise<Note> {
   if (!(await isActivePlatformUser(req)) || !req.user?.id) {
     throw new NotesError('unauthorized', 'Authentication required.', 401)
+  }
+
+  if (!(await hasPermission(req, 'notes.share'))) {
+    throw new NotesError('forbidden', 'You do not have permission to share notes.', 403)
   }
 
   let existing: Note | null = null

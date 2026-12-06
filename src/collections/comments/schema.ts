@@ -1,6 +1,51 @@
-import type { CollectionConfig } from 'payload'
-import { getRelationId, resolvePermission } from '@/access/rbac'
+import type { Access, CollectionConfig } from 'payload'
+import { getRelationId, hasAnyPermission, isActiveUser, resolvePermission } from '@/access/rbac'
 import { defaultLexical } from '@/fields/defaultLexical'
+
+const COMMENT_READ_PERMISSIONS = ['tasks.view', 'projects.view']
+const COMMENT_CREATE_PERMISSIONS = [
+  'tasks.view',
+  'tasks.create',
+  'tasks.update',
+  'projects.view',
+  'projects.create',
+  'projects.update',
+]
+
+function commentWriteAccess(action: 'update' | 'delete'): Access {
+  return async ({ req, id }) => {
+    if (!(await isActiveUser(req))) return false
+
+    const taskAdminScope = await resolvePermission(req, `tasks.${action}`)
+    const projectAdminScope = await resolvePermission(req, `projects.${action}`)
+    if (taskAdminScope === 'all' || projectAdminScope === 'all') {
+      return true
+    }
+
+    if (!(await hasAnyPermission(req, COMMENT_READ_PERMISSIONS))) {
+      return false
+    }
+
+    if (id) {
+      const comment = await req.payload.findByID({
+        collection: 'comments',
+        id,
+        depth: 0,
+        overrideAccess: true,
+      })
+      if (comment) {
+        const authorId = getRelationId(comment.author)
+        return String(authorId) === String(req.user!.id)
+      }
+    }
+
+    return {
+      author: {
+        equals: req.user!.id,
+      },
+    }
+  }
+}
 
 export const commentsSchema: Omit<CollectionConfig, 'hooks'> = {
   slug: 'comments',
@@ -10,58 +55,10 @@ export const commentsSchema: Omit<CollectionConfig, 'hooks'> = {
     defaultColumns: ['author', 'task', 'project', 'parentComment', 'createdAt'],
   },
   access: {
-    read: ({ req }) => Boolean(req.user?.id),
-    create: ({ req }) => Boolean(req.user?.id),
-    update: async ({ req, id }) => {
-      if (!req.user?.id) return false
-
-      const adminScope = await resolvePermission(req, 'tasks.update')
-      if (adminScope === 'all') return true
-
-      if (id) {
-        const comment = await req.payload.findByID({
-          collection: 'comments',
-          id,
-          depth: 0,
-          overrideAccess: true,
-        })
-        if (comment) {
-          const authorId = getRelationId(comment.author)
-          return String(authorId) === String(req.user.id)
-        }
-      }
-
-      return {
-        author: {
-          equals: req.user.id,
-        },
-      }
-    },
-    delete: async ({ req, id }) => {
-      if (!req.user?.id) return false
-
-      const adminScope = await resolvePermission(req, 'tasks.delete')
-      if (adminScope === 'all') return true
-
-      if (id) {
-        const comment = await req.payload.findByID({
-          collection: 'comments',
-          id,
-          depth: 0,
-          overrideAccess: true,
-        })
-        if (comment) {
-          const authorId = getRelationId(comment.author)
-          return String(authorId) === String(req.user.id)
-        }
-      }
-
-      return {
-        author: {
-          equals: req.user.id,
-        },
-      }
-    },
+    read: async ({ req }) => hasAnyPermission(req, COMMENT_READ_PERMISSIONS),
+    create: async ({ req }) => hasAnyPermission(req, COMMENT_CREATE_PERMISSIONS),
+    update: commentWriteAccess('update'),
+    delete: commentWriteAccess('delete'),
   },
   fields: [
     {

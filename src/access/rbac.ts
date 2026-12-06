@@ -103,8 +103,36 @@ export async function resolvePermission(
   return effectiveScope
 }
 
+export async function isActiveUser(req: PayloadRequest): Promise<boolean> {
+  if (!req.user?.id || !req.payload) return false
+
+  try {
+    const user = await req.payload.findByID({
+      collection: 'users',
+      id: req.user.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+    return Boolean(user && user.status === 'active')
+  } catch {
+    return false
+  }
+}
+
 export async function hasPermission(req: PayloadRequest, permissionSlug: string): Promise<boolean> {
   return Boolean(await resolvePermission(req, permissionSlug))
+}
+
+export async function hasAnyPermission(
+  req: PayloadRequest,
+  permissionSlugs: string[],
+): Promise<boolean> {
+  for (const slug of permissionSlugs) {
+    if (await hasPermission(req, slug)) {
+      return true
+    }
+  }
+  return false
 }
 
 export async function getScopeFilter(
@@ -187,9 +215,10 @@ export function accessFor(
   return async ({ req, id }) => {
     if (!req.user?.id) return false
 
-    // Allow self-access if enabled (e.g. users viewing their own record)
-    if (allowSelf && id !== undefined && id !== null) {
-      if (String(id) === String(req.user.id)) {
+    // Allow self-access if enabled (only for active users)
+    if (allowSelf) {
+      if (!(await isActiveUser(req))) return false
+      if (id !== undefined && id !== null && String(id) === String(req.user.id)) {
         return true
       }
     }

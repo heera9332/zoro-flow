@@ -13,7 +13,7 @@ export const notificationTemplateCategoriesSchema: Omit<CollectionConfig, 'hooks
     defaultColumns: ['name', 'key', 'slug', 'type', 'status', 'isSystem', 'order'],
   },
   access: {
-    read: ({ req }) => Boolean(req.user?.id),
+    read: accessFor('settings.view'),
     create: accessFor('settings.update'),
     update: accessFor('settings.update'),
     delete: accessFor('settings.update'),

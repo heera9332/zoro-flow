@@ -430,4 +430,46 @@ describe('Tasks Collection & Authorization', () => {
     await payload.delete({ collection: 'tasks', id: first.id, overrideAccess: true })
     await payload.delete({ collection: 'tasks', id: second.id, overrideAccess: true })
   })
+
+  it('seeds all system task statuses with isSystem protection', async () => {
+    const expectedSlugs = [
+      'todo',
+      'in-progress',
+      'completed',
+      'draft',
+      'in-draft',
+      'blocked',
+      'review',
+      'qa',
+      'cancelled',
+    ]
+
+    for (const slug of expectedSlugs) {
+      expect(seededData.taskStatuses[slug]).toBeDefined()
+    }
+
+    const res = await payload.find({
+      collection: 'task-statuses',
+      where: {
+        slug: { in: expectedSlugs },
+      },
+      limit: 20,
+      overrideAccess: true,
+    })
+
+    expect(res.totalDocs).toBe(expectedSlugs.length)
+    for (const statusDoc of res.docs) {
+      expect(statusDoc.isSystem).toBe(true)
+    }
+
+    const cancelledDoc = res.docs.find((s) => s.slug === 'cancelled')!
+    await expect(
+      payload.delete({
+        collection: 'task-statuses',
+        id: cancelledDoc.id,
+        user: adminUser,
+        overrideAccess: false,
+      })
+    ).rejects.toThrow(/Default system task statuses cannot be deleted/)
+  })
 })

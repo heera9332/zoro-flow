@@ -20,7 +20,18 @@ export async function seedTaskStatuses(
     })
 
     if (existing.docs.length > 0) {
-      resultDocs[col.value] = existing.docs[0].id
+      const existingDoc = existing.docs[0]
+      if (!existingDoc.isSystem) {
+        await payload.update({
+          collection: 'task-statuses',
+          id: existingDoc.id,
+          data: {
+            isSystem: true,
+          },
+          overrideAccess: true,
+        })
+      }
+      resultDocs[col.value] = existingDoc.id
       continue
     }
 

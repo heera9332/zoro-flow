@@ -1,5 +1,5 @@
 import type { CollectionConfig, Field } from 'payload'
-import { accessFor, hasPermission } from '@/access/rbac'
+import { accessFor, hasPermission, isActiveUser } from '@/access/rbac'
 import { NOTIFICATION_CATEGORIES } from '@/constants/notificationPreferences'
 
 const createPreferenceItem = (
@@ -79,7 +79,8 @@ export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
     defaultColumns: ['email', 'displayName', 'status', 'roles', 'createdAt'],
   },
   access: {
-    read: accessFor('employees.view', undefined, true),
+    admin: ({ req }) => isActiveUser(req),
+    read: accessFor('employees.view', 'employees', true),
     create: async ({ req }) => {
       const count = await req.payload.count({
         collection: 'users',
@@ -88,12 +89,8 @@ export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
       if (count.totalDocs === 0) return true
       return hasPermission(req, 'employees.create')
     },
-    update: async ({ req, id }) => {
-      if (!req.user?.id) return false
-      if (id && String(id) === String(req.user.id)) return true
-      return hasPermission(req, 'employees.update')
-    },
-    delete: accessFor('employees.delete'),
+    update: accessFor('employees.update', 'employees', true),
+    delete: accessFor('employees.delete', 'employees'),
   },
   fields: [
     {

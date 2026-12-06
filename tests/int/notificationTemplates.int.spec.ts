@@ -373,15 +373,42 @@ describe('Notification Template Categories & Notification Templates', () => {
       expect(partial).toBe('Task: Audit Logs, Due: ')
     })
 
-    it('enforces RBAC: authenticated users can read templates, regular users cannot create/update/delete', async () => {
-      // Dev user can read templates
-      const devRead = await payload.find({
+    it('enforces RBAC: settings.view roles can read templates, developer and unauthenticated users cannot', async () => {
+      // Admin user (with settings.view) can read templates and categories
+      const adminTemplates = await payload.find({
         collection: 'notification-templates',
-        user: devUser,
+        user: adminUser,
         overrideAccess: false,
         limit: 5,
       })
-      expect(devRead.docs.length).toBeGreaterThan(0)
+      expect(adminTemplates.docs.length).toBeGreaterThan(0)
+
+      const adminCategories = await payload.find({
+        collection: 'notification-template-categories',
+        user: adminUser,
+        overrideAccess: false,
+        limit: 5,
+      })
+      expect(adminCategories.docs.length).toBeGreaterThan(0)
+
+      // Dev user (without settings.view) is denied reading templates and categories
+      await expect(
+        payload.find({
+          collection: 'notification-templates',
+          user: devUser,
+          overrideAccess: false,
+          limit: 5,
+        })
+      ).rejects.toThrow(/Forbidden|not allowed/)
+
+      await expect(
+        payload.find({
+          collection: 'notification-template-categories',
+          user: devUser,
+          overrideAccess: false,
+          limit: 5,
+        })
+      ).rejects.toThrow(/Forbidden|not allowed/)
 
       // Unauthenticated read rejected
       await expect(
