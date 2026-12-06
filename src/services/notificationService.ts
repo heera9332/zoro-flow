@@ -2,6 +2,8 @@ import type { Payload, PayloadRequest } from 'payload'
 import type { User } from '@/payload-types'
 import { getRelationId } from '../access/rbac'
 
+export const NOTIFICATION_EMAIL_QUEUE = 'notification-emails'
+
 export type NotificationType =
   | 'task_assigned'
   | 'mention'
@@ -207,12 +209,134 @@ export function renderNotificationTemplate(
   })
 }
 
+function resolveNotificationOrigin(req?: PayloadRequest): string | undefined {
+  const forwardedHost = req?.headers?.get?.('x-forwarded-host')?.split(',')[0]?.trim()
+  const host = forwardedHost || req?.headers?.get?.('host')?.trim()
+  const forwardedProto = req?.headers?.get?.('x-forwarded-proto')?.split(',')[0]?.trim()
+
+  if (host) {
+    const proto =
+      forwardedProto ||
+      (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https')
+    return `${proto}://${host}`
+  }
+
+  if (req?.url) {
+    try {
+      return new URL(req.url).origin
+    } catch {
+      // fall through
+    }
+  }
+
+  const siteUrl = process.env.SITE_URL?.trim()
+  return siteUrl ? siteUrl.replace(/\/+$/, '') : undefined
+}
+
 /**
- * Creates an in-app notification with validation, self-notification suppression,
- * and user notification preference enforcement.
+ * Queues a notification email job onto Payload's `notification-emails` queue.
+ * Always fail-safe: logs warning/error on failure without interrupting caller workflows.
+ */
+export async function queueNotificationEmail(
+  payload: Payload,
+  options: {
+    recipientId: string | number
+    recipientEmail?: string | null
+    recipientName?: string | null
+    type: NotificationType
+    title: string
+    message?: string | null
+    link?: string | null
+    templateId?: string | number | null
+    notificationId?: string | number | null
+  },
+  req?: PayloadRequest
+): Promise<void> {
+  try {
+    if (!payload?.jobs?.queue) {
+      return
+    }
+
+    // Detach transactionID so job queueing does not depend on parent transaction state
+    const queueReq = req
+      ? ({
+          ...req,
+          transactionID: undefined,
+        } as PayloadRequest)
+      : undefined
+
+    await payload.jobs.queue({
+      task: 'sendNotificationEmail',
+      input: {
+        recipientId: String(options.recipientId),
+        recipientEmail: options.recipientEmail ?? undefined,
+        recipientName: options.recipientName ?? undefined,
+        type: options.type,
+        title: options.title,
+        message: options.message ?? undefined,
+        link: options.link ?? undefined,
+        templateId:
+          options.templateId !== undefined && options.templateId !== null
+            ? String(options.templateId)
+            : undefined,
+        notificationId:
+          options.notificationId !== undefined && options.notificationId !== null
+            ? String(options.notificationId)
+            : undefined,
+        origin: resolveNotificationOrigin(req),
+      },
+      queue: NOTIFICATION_EMAIL_QUEUE,
+      overrideAccess: true,
+      ...(queueReq ? { req: queueReq } : {}),
+    })
+  } catch (error) {
+    console.error('Failed to queue notification email job:', error)
+  }
+}
+
+/**
+ * Processes pending jobs in the `notification-emails` queue.
+ * Useful for test suites, manual worker triggers, and cron handlers.
+ */
+export async function processNotificationEmailJobs(
+  payload: Payload,
+  options?: { limit?: number }
+): Promise<unknown> {
+  if (!payload?.jobs?.run) {
+    return null
+  }
+
+  let remaining = true
+  let lastResult: unknown = null
+
+  while (remaining) {
+    const result = (await payload.jobs.run({
+      queue: NOTIFICATION_EMAIL_QUEUE,
+      limit: options?.limit ?? 50,
+      overrideAccess: true,
+    })) as
+      | {
+          noJobsRemaining?: boolean
+          remainingJobsFromQueried?: number
+          jobStatus?: Record<string, unknown>
+        }
+      | undefined
+
+    lastResult = result
+    const processedCount = Object.keys(result?.jobStatus || {}).length
+    if (!result || processedCount === 0 || result.noJobsRemaining) {
+      remaining = false
+    }
+  }
+
+  return lastResult
+}
+
+/**
+ * Creates an in-app notification and/or queues an email notification via Payload's job queue
+ * with validation, self-notification suppression, and user notification preference enforcement.
  *
  * Always safe: fails silently or logs warning if creation fails to prevent interrupting core business logic.
- * Note: Email notifications remain deferred; email preferences are saved on the user profile for future delivery.
  */
 export async function createNotification(
   payload: Payload,
@@ -253,34 +377,57 @@ export async function createNotification(
       return null
     }
 
-    // Check recipient's notification preferences for this event type
-    const channel = options.channel || 'inApp'
-    if (!isNotificationEnabled(recipientUser, options.type, channel)) {
-      return null
+    const checkInApp = options.channel !== 'email'
+    const checkEmail = options.channel !== 'inApp'
+
+    const shouldCreateInApp = checkInApp && isNotificationEnabled(recipientUser, options.type, 'inApp')
+    const shouldSendEmail = checkEmail && isNotificationEnabled(recipientUser, options.type, 'email')
+
+    let createdId: string | number | null = null
+
+    if (shouldCreateInApp) {
+      const created = await payload.create({
+        collection: 'notifications',
+        data: {
+          recipient: recipient as any,
+          sender: sender ? (sender as any) : undefined,
+          type: options.type,
+          title: options.title,
+          message: options.message,
+          link: options.link,
+          task: options.taskId ? (getRelationId(options.taskId) as any) : undefined,
+          project: options.projectId ? (getRelationId(options.projectId) as any) : undefined,
+          team: options.teamId ? (getRelationId(options.teamId) as any) : undefined,
+          comment: options.commentId ? (getRelationId(options.commentId) as any) : undefined,
+          category: options.categoryId ? (getRelationId(options.categoryId) as any) : undefined,
+          template: options.templateId ? (getRelationId(options.templateId) as any) : undefined,
+          read: false,
+        },
+        overrideAccess: true, // System-level creation
+        req,
+      })
+      createdId = created.id
     }
 
-    const created = await payload.create({
-      collection: 'notifications',
-      data: {
-        recipient: recipient as any,
-        sender: sender ? (sender as any) : undefined,
-        type: options.type,
-        title: options.title,
-        message: options.message,
-        link: options.link,
-        task: options.taskId ? (getRelationId(options.taskId) as any) : undefined,
-        project: options.projectId ? (getRelationId(options.projectId) as any) : undefined,
-        team: options.teamId ? (getRelationId(options.teamId) as any) : undefined,
-        comment: options.commentId ? (getRelationId(options.commentId) as any) : undefined,
-        category: options.categoryId ? (getRelationId(options.categoryId) as any) : undefined,
-        template: options.templateId ? (getRelationId(options.templateId) as any) : undefined,
-        read: false,
-      },
-      overrideAccess: true, // System-level creation
-      req,
-    })
+    if (shouldSendEmail && recipientUser.email) {
+      await queueNotificationEmail(
+        payload,
+        {
+          recipientId: recipient,
+          recipientEmail: recipientUser.email,
+          recipientName: recipientUser.displayName || recipientUser.email,
+          type: options.type,
+          title: options.title,
+          message: options.message,
+          link: options.link,
+          templateId: options.templateId ? getRelationId(options.templateId) : undefined,
+          notificationId: createdId,
+        },
+        req
+      )
+    }
 
-    return created.id
+    return createdId
   } catch (error) {
     console.error('Failed to create notification:', error)
     return null

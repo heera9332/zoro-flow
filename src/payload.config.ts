@@ -1,5 +1,4 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { s3Storage } from '@payloadcms/storage-s3'
 import path from 'path'
@@ -32,6 +31,7 @@ import {
 import { defaultLexical } from './fields/defaultLexical'
 import { generateRecurringTasksJob } from './jobs/generateRecurringTasksJob'
 import { logAuditTask } from './jobs/logAuditTask'
+import { sendNotificationEmailTask } from './jobs/sendNotificationEmailTask'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -116,10 +116,15 @@ export default buildConfig({
     },
   }),
   jobs: {
-    tasks: [logAuditTask, generateRecurringTasksJob],
+    tasks: [logAuditTask, generateRecurringTasksJob, sendNotificationEmailTask],
     autoRun: [
       {
         queue: 'audit-logs',
+        // Run every minute
+        cron: '* * * * *',
+      },
+      {
+        queue: 'notification-emails',
         // Run every minute
         cron: '* * * * *',
       },

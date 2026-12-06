@@ -144,6 +144,7 @@ export interface Config {
     tasks: {
       logAuditEvent: TaskLogAuditEvent;
       generateRecurringTasks: TaskGenerateRecurringTasks;
+      sendNotificationEmail: TaskSendNotificationEmail;
       inline: {
         input: unknown;
         output: unknown;
@@ -1270,7 +1271,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'logAuditEvent' | 'generateRecurringTasks';
+        taskSlug: 'inline' | 'logAuditEvent' | 'generateRecurringTasks' | 'sendNotificationEmail';
         taskID: string;
         input?:
           | {
@@ -1303,7 +1304,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'logAuditEvent' | 'generateRecurringTasks') | null;
+  taskSlug?: ('inline' | 'logAuditEvent' | 'generateRecurringTasks' | 'sendNotificationEmail') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -2277,6 +2278,29 @@ export interface TaskGenerateRecurringTasks {
   output: {
     processedSeries: number;
     createdTasks: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSendNotificationEmail".
+ */
+export interface TaskSendNotificationEmail {
+  input: {
+    recipientId: string;
+    recipientEmail?: string | null;
+    recipientName?: string | null;
+    type: string;
+    title: string;
+    message?: string | null;
+    link?: string | null;
+    templateId?: string | null;
+    notificationId?: string | null;
+    origin?: string | null;
+  };
+  output: {
+    status: string;
+    recipientEmail?: string | null;
+    reason?: string | null;
   };
 }
 /**
