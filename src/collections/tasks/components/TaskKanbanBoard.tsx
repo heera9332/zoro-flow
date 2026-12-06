@@ -1,6 +1,6 @@
 'use client'
 
-import { Link, toast, useAuth, useConfig, useListQuery } from '@payloadcms/ui'
+import { Link, toast, useAuth, useConfig, useListQuery, usePreferences } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DndProvider, useDrag, useDrop } from 'react-dnd'
@@ -9,6 +9,8 @@ import {
   DEFAULT_TASK_COLUMNS,
   type KanbanColumnConfig,
   type TaskStatusDoc,
+  type TasksKanbanPreferences,
+  applyKanbanPreferences,
   slugifyColumnStatus,
 } from '../constants'
 import './TaskKanbanBoard.scss'
@@ -17,6 +19,7 @@ const TASK_CARD_TYPE = 'TASK_CARD'
 const TASK_COLUMN_TYPE = 'TASK_COLUMN'
 const DEFAULT_COLUMN_LIMIT = 20
 const COLUMN_LIMIT_OPTIONS = [10, 20, 50, 0] as const
+const KANBAN_PREFERENCES_KEY = 'tasks-kanban-columns'
 
 type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 
@@ -477,12 +480,12 @@ function KanbanColumn({
         value: column.value,
         order: column.order,
       },
-      canDrag: canReorderColumns && Boolean(column.id),
+      canDrag: canReorderColumns,
       collect: (monitor) => ({
         isDraggingColumn: monitor.isDragging(),
       }),
     }),
-    [canReorderColumns, column.id, column.order, column.value]
+    [canReorderColumns, column.order, column.value]
   )
 
   const [{ isOverColumn }, dropColumnRef] = useDrop<
@@ -524,17 +527,17 @@ function KanbanColumn({
     >
       <header
         className={
-          canReorderColumns && column.id
+          canReorderColumns
             ? 'task-kanban-column__header task-kanban-column__header--draggable'
             : 'task-kanban-column__header'
         }
         ref={(node) => {
           dragColumnRef(node)
         }}
-        title={canReorderColumns && column.id ? 'Drag to reorder column' : undefined}
+        title={canReorderColumns ? 'Drag to reorder column' : undefined}
       >
         <div className="task-kanban-column__title-wrap">
-          {canReorderColumns && column.id && <DragGripIcon />}
+          {canReorderColumns && <DragGripIcon />}
           <span
             aria-hidden="true"
             className={`task-kanban-column__dot task-kanban-column__dot--${column.value}`}
@@ -710,6 +713,7 @@ export function TaskKanbanBoard({
   hasCreatePermission,
 }: TaskKanbanBoardProps): React.ReactElement {
   const { permissions, user } = useAuth()
+  const { getPreference, setPreference } = usePreferences()
   const {
     config: {
       routes: { admin: adminRoute, api: apiRoute = '/api' },
@@ -721,7 +725,8 @@ export function TaskKanbanBoard({
   const canCreateStatuses = hasCreatePermission || canUpdateTasks
   const canDeleteStatuses = Boolean(permissions?.collections?.tasks?.delete)
 
-  const [columnConfigs, setColumnConfigs] = useState<KanbanColumnConfig[]>(DEFAULT_TASK_COLUMNS)
+  const [baseColumns, setBaseColumns] = useState<KanbanColumnConfig[]>(DEFAULT_TASK_COLUMNS)
+  const [userColumnPrefs, setUserColumnPrefs] = useState<TasksKanbanPreferences>({})
   const [tasks, setTasks] = useState<TaskRecord[]>([])
   const [totalDocs, setTotalDocs] = useState<number>(0)
   const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -767,30 +772,56 @@ export function TaskKanbanBoard({
     }
   }, [isColumnsMenuOpen])
 
-  // Load status columns from the dedicated task-statuses collection
+  // Load global task statuses and the current user's personal Kanban preferences
   useEffect(() => {
     let cancelled = false
 
-    const loadTaskStatuses = async () => {
+    const loadTaskStatusesAndPreferences = async () => {
       try {
-        const res = await fetch(`${apiRoute}/task-statuses?sort=order&limit=100`, {
-          credentials: 'include',
-        })
-        if (!res.ok) return
-        const data = (await res.json()) as { docs?: TaskStatusDoc[] }
-        if (!cancelled && Array.isArray(data?.docs) && data.docs.length > 0) {
-          setColumnConfigs(mapStatusDocsToColumns(data.docs))
+        const [statusesRes, savedPrefs] = await Promise.all([
+          fetch(`${apiRoute}/task-statuses?sort=order&limit=100`, {
+            credentials: 'include',
+          }),
+          userId
+            ? getPreference<TasksKanbanPreferences>(KANBAN_PREFERENCES_KEY).catch(() => null)
+            : Promise.resolve(null),
+        ])
+
+        if (cancelled) return
+
+        if (statusesRes.ok) {
+          const data = (await statusesRes.json()) as { docs?: TaskStatusDoc[] }
+          if (Array.isArray(data?.docs) && data.docs.length > 0) {
+            setBaseColumns(mapStatusDocsToColumns(data.docs))
+          }
+        }
+
+        if (savedPrefs && typeof savedPrefs === 'object') {
+          setUserColumnPrefs({
+            visibility:
+              savedPrefs.visibility && typeof savedPrefs.visibility === 'object'
+                ? savedPrefs.visibility
+                : undefined,
+            order: Array.isArray(savedPrefs.order) ? savedPrefs.order : undefined,
+          })
+        } else {
+          setUserColumnPrefs({})
         }
       } catch {
         // Keep DEFAULT_TASK_COLUMNS fallback if fetch fails
       }
     }
 
-    void loadTaskStatuses()
+    void loadTaskStatusesAndPreferences()
     return () => {
       cancelled = true
     }
-  }, [apiRoute, refreshTick])
+  }, [apiRoute, getPreference, refreshTick, userId])
+
+  const columnConfigs = useMemo(
+    () => applyKanbanPreferences(baseColumns, userColumnPrefs),
+    [baseColumns, userColumnPrefs]
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -925,29 +956,27 @@ export function TaskKanbanBoard({
 
   const persistColumnVisibility = useCallback(
     async (col: KanbanColumnConfig, nextVisible: boolean) => {
-      const previous = columnConfigs
-      setColumnConfigs((prev) =>
-        prev.map((c) => (c.value === col.value ? { ...c, visible: nextVisible } : c))
-      )
+      const previousPrefs = userColumnPrefs
+      const nextPrefs: TasksKanbanPreferences = {
+        ...previousPrefs,
+        visibility: {
+          ...(previousPrefs.visibility || {}),
+          [col.value]: nextVisible,
+        },
+      }
 
-      if (!col.id) return
+      setUserColumnPrefs(nextPrefs)
+
+      if (!userId) return
 
       try {
-        const res = await fetch(`${apiRoute}/task-statuses/${col.id}`, {
-          method: 'PATCH',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ isVisible: nextVisible }),
-        })
-        if (!res.ok) {
-          throw new Error('Unable to update column visibility')
-        }
+        await setPreference(KANBAN_PREFERENCES_KEY, nextPrefs)
       } catch (err: unknown) {
-        setColumnConfigs(previous)
-        toast.error(err instanceof Error ? err.message : 'Unable to update column')
+        setUserColumnPrefs(previousPrefs)
+        toast.error(err instanceof Error ? err.message : 'Unable to save column preference')
       }
     },
-    [apiRoute, columnConfigs]
+    [setPreference, userColumnPrefs, userId]
   )
 
   const handleToggleColumn = useCallback(
@@ -970,43 +999,24 @@ export function TaskKanbanBoard({
 
   const persistColumnReorder = useCallback(
     async (nextOrdered: KanbanColumnConfig[]) => {
-      const previous = columnConfigs
-      const normalized = nextOrdered.map((col, idx) => ({
-        ...col,
-        order: idx,
-      }))
+      const previousPrefs = userColumnPrefs
+      const nextPrefs: TasksKanbanPreferences = {
+        ...previousPrefs,
+        order: nextOrdered.map((col) => col.value),
+      }
 
-      const changedWithId = normalized.filter((col) => {
-        if (!col.id) return false
-        const prevCol = previous.find((p) => p.value === col.value)
-        return !prevCol || prevCol.order !== col.order
-      })
+      setUserColumnPrefs(nextPrefs)
 
-      setColumnConfigs(normalized)
-
-      if (changedWithId.length === 0) return
+      if (!userId) return
 
       try {
-        const responses = await Promise.all(
-          changedWithId.map((col) =>
-            fetch(`${apiRoute}/task-statuses/${col.id}`, {
-              method: 'PATCH',
-              credentials: 'include',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ order: col.order }),
-            })
-          )
-        )
-
-        if (responses.some((r) => !r.ok)) {
-          throw new Error('Unable to save column order')
-        }
+        await setPreference(KANBAN_PREFERENCES_KEY, nextPrefs)
       } catch (err: unknown) {
-        setColumnConfigs(previous)
-        toast.error(err instanceof Error ? err.message : 'Unable to reorder columns')
+        setUserColumnPrefs(previousPrefs)
+        toast.error(err instanceof Error ? err.message : 'Unable to save column order')
       }
     },
-    [apiRoute, columnConfigs]
+    [setPreference, userColumnPrefs, userId]
   )
 
   const handleDropColumnOnColumn = useCallback(
@@ -1097,7 +1107,7 @@ export function TaskKanbanBoard({
         const result = (await res.json()) as { doc?: TaskStatusDoc }
         if (result?.doc) {
           const createdCol = mapStatusDocsToColumns([result.doc])[0]
-          setColumnConfigs((prev) => [...prev, createdCol].sort((a, b) => a.order - b.order))
+          setBaseColumns((prev) => [...prev, createdCol].sort((a, b) => a.order - b.order))
         } else {
           triggerRefresh()
         }
@@ -1125,12 +1135,12 @@ export function TaskKanbanBoard({
       }
 
       if (!col.id) {
-        setColumnConfigs((prev) => prev.filter((c) => c.value !== col.value))
+        setBaseColumns((prev) => prev.filter((c) => c.value !== col.value))
         return
       }
 
-      const previous = columnConfigs
-      setColumnConfigs((prev) => prev.filter((c) => c.value !== col.value))
+      const previous = baseColumns
+      setBaseColumns((prev) => prev.filter((c) => c.value !== col.value))
 
       try {
         const res = await fetch(`${apiRoute}/task-statuses/${col.id}`, {
@@ -1152,41 +1162,37 @@ export function TaskKanbanBoard({
         }
         toast.success(`Removed "${col.label}" column`)
       } catch (err: unknown) {
-        setColumnConfigs(previous)
+        setBaseColumns(previous)
         toast.error(err instanceof Error ? err.message : 'Unable to delete column')
       }
     },
-    [apiRoute, columnConfigs, tasksByStatus]
+    [apiRoute, baseColumns, tasksByStatus]
   )
 
   const handleResetColumns = useCallback(async () => {
-    const previous = columnConfigs
-    const hiddenWithIds = columnConfigs.filter((c) => !c.visible && c.id)
+    const previousPrefs = userColumnPrefs
+    const nextVisibility: Record<string, boolean> = {}
+    for (const col of baseColumns) {
+      nextVisibility[col.value] = true
+    }
 
-    setColumnConfigs((prev) => prev.map((c) => ({ ...c, visible: true })))
+    const nextPrefs: TasksKanbanPreferences = {
+      ...previousPrefs,
+      visibility: nextVisibility,
+    }
 
-    if (hiddenWithIds.length === 0) return
+    setUserColumnPrefs(nextPrefs)
+
+    if (!userId) return
 
     try {
-      const responses = await Promise.all(
-        hiddenWithIds.map((col) =>
-          fetch(`${apiRoute}/task-statuses/${col.id}`, {
-            method: 'PATCH',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ isVisible: true }),
-          })
-        )
-      )
-      if (responses.some((r) => !r.ok)) {
-        throw new Error('Unable to show all columns')
-      }
+      await setPreference(KANBAN_PREFERENCES_KEY, nextPrefs)
       toast.success('All columns shown')
     } catch (err: unknown) {
-      setColumnConfigs(previous)
+      setUserColumnPrefs(previousPrefs)
       toast.error(err instanceof Error ? err.message : 'Unable to show all columns')
     }
-  }, [apiRoute, columnConfigs])
+  }, [baseColumns, setPreference, userColumnPrefs, userId])
 
   const persistTaskMove = useCallback(
     async (taskId: string | number, nextStatusSlug: string, nextOrder: number) => {
@@ -1486,30 +1492,28 @@ export function TaskKanbanBoard({
                             <span className="task-kanban__columns-item-count">{count}</span>
                           </label>
 
-                          {canUpdateTasks && col.id && (
-                            <div className="task-kanban__columns-order-btns">
-                              <button
-                                aria-label={`Move ${col.label} up`}
-                                className="task-kanban__columns-step-btn"
-                                disabled={idx === 0}
-                                onClick={() => handleMoveColumnStep(col.value, -1)}
-                                title="Move left"
-                                type="button"
-                              >
-                                ↑
-                              </button>
-                              <button
-                                aria-label={`Move ${col.label} down`}
-                                className="task-kanban__columns-step-btn"
-                                disabled={idx === allColumns.length - 1}
-                                onClick={() => handleMoveColumnStep(col.value, 1)}
-                                title="Move right"
-                                type="button"
-                              >
-                                ↓
-                              </button>
-                            </div>
-                          )}
+                          <div className="task-kanban__columns-order-btns">
+                            <button
+                              aria-label={`Move ${col.label} up`}
+                              className="task-kanban__columns-step-btn"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveColumnStep(col.value, -1)}
+                              title="Move left"
+                              type="button"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              aria-label={`Move ${col.label} down`}
+                              className="task-kanban__columns-step-btn"
+                              disabled={idx === allColumns.length - 1}
+                              onClick={() => handleMoveColumnStep(col.value, 1)}
+                              title="Move right"
+                              type="button"
+                            >
+                              ↓
+                            </button>
+                          </div>
 
                           {!col.isDefault && canDeleteStatuses && (
                             <button
@@ -1645,7 +1649,7 @@ export function TaskKanbanBoard({
                 <KanbanColumn
                   adminRoute={adminRoute}
                   canEdit={canUpdateTasks}
-                  canReorderColumns={canUpdateTasks}
+                  canReorderColumns={Boolean(userId)}
                   column={column}
                   creatingError={addingColumn === column.value ? creatingError : null}
                   hasCreatePermission={hasCreatePermission}

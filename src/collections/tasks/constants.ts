@@ -101,3 +101,51 @@ export function slugifyColumnStatus(label: string): string {
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
 }
+
+export interface TasksKanbanPreferences {
+  visibility?: Record<string, boolean>
+  order?: string[]
+}
+
+/**
+ * Applies a user's personal Kanban column visibility and ordering preferences
+ * onto the base task statuses without mutating global status records.
+ */
+export function applyKanbanPreferences(
+  columns: KanbanColumnConfig[],
+  prefs?: TasksKanbanPreferences | null
+): KanbanColumnConfig[] {
+  const visibilityMap = prefs?.visibility
+  const preferredOrder = Array.isArray(prefs?.order) ? prefs.order : null
+  const orderIndexMap = new Map<string, number>()
+
+  if (preferredOrder) {
+    preferredOrder.forEach((slug, idx) => {
+      if (!orderIndexMap.has(slug)) {
+        orderIndexMap.set(slug, idx)
+      }
+    })
+  }
+
+  return [...columns]
+    .map((col) => {
+      const hasPrefVisibility =
+        visibilityMap && typeof visibilityMap[col.value] === 'boolean'
+      return {
+        ...col,
+        visible: hasPrefVisibility ? Boolean(visibilityMap[col.value]) : col.visible,
+      }
+    })
+    .sort((a, b) => {
+      const idxA = orderIndexMap.get(a.value)
+      const idxB = orderIndexMap.get(b.value)
+      if (idxA !== undefined && idxB !== undefined) return idxA - idxB
+      if (idxA !== undefined) return -1
+      if (idxB !== undefined) return 1
+      return a.order - b.order
+    })
+    .map((col, idx) => ({
+      ...col,
+      order: idx,
+    }))
+}

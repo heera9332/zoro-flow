@@ -53,25 +53,35 @@ if (isProductionRuntime) {
   }
 }
 
-function resolveSiteOrigin(rawSiteUrl?: string): string | undefined {
+function resolveAllowedOrigins(rawSiteUrl?: string): string[] {
+  const origins = new Set<string>()
   const trimmed = rawSiteUrl?.trim()
-  if (!trimmed) return undefined
-  try {
-    return new URL(trimmed).origin
-  } catch {
-    return undefined
+
+  if (trimmed) {
+    try {
+      const parsed = new URL(trimmed)
+      origins.add(parsed.origin)
+
+      // Allow both localhost and 127.0.0.1 when configured for loopback
+      if (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost') {
+        const portSuffix = parsed.port ? `:${parsed.port}` : ''
+        origins.add(`${parsed.protocol}//localhost${portSuffix}`)
+        origins.add(`${parsed.protocol}//127.0.0.1${portSuffix}`)
+      }
+    } catch {
+      // Ignore invalid SITE_URL
+    }
   }
+
+  if (process.env.NODE_ENV !== 'production') {
+    origins.add('http://localhost:3000')
+    origins.add('http://127.0.0.1:3000')
+  }
+
+  return Array.from(origins)
 }
 
-const siteOrigin = resolveSiteOrigin(process.env.SITE_URL)
-const allowedOrigins = Array.from(
-  new Set([
-    ...(siteOrigin ? [siteOrigin] : []),
-    ...(process.env.NODE_ENV !== 'production'
-      ? ['http://localhost:3000', 'http://127.0.0.1:3000']
-      : []),
-  ]),
-)
+const allowedOrigins = resolveAllowedOrigins(process.env.SITE_URL)
 
 const mailHost = process.env.MAIL_HOST
 const mailPort = Number(process.env.MAIL_PORT || 465)
@@ -85,8 +95,7 @@ const s3SecretKey = process.env.S3_SECRET_KEY
 const isS3Configured = Boolean(s3Bucket && s3AccessKey && s3SecretKey)
 
 export default buildConfig({
-  ...(process.env.NODE_ENV === 'production' && siteOrigin ? { serverURL: siteOrigin } : {}),
-  ...(allowedOrigins.length > 0 ? { cors: allowedOrigins, csrf: allowedOrigins } : {}),
+  ...(allowedOrigins.length > 0 ? { cors: allowedOrigins } : {}),
   admin: {
     user: Users.slug,
     autoLogin:

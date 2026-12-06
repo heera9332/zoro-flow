@@ -1,6 +1,7 @@
 import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 import { describe, it, beforeAll, expect } from 'vitest'
+import { DEFAULT_TASK_COLUMNS, applyKanbanPreferences } from '@/collections/tasks/constants'
 import { seedAll } from '@/seed/index'
 import { createLexicalContent, createLexicalWithMention } from '@/fields/defaultLexical'
 import { processAuditJobs } from '@/services/auditService'
@@ -471,5 +472,77 @@ describe('Tasks Collection & Authorization', () => {
         overrideAccess: false,
       })
     ).rejects.toThrow(/Default system task statuses cannot be deleted/)
+  })
+
+  it('applies per-user Kanban column visibility and order preferences without mutating global task-statuses', async () => {
+    const adminCols = applyKanbanPreferences(DEFAULT_TASK_COLUMNS, {
+      visibility: { draft: false, cancelled: false },
+      order: ['completed', 'todo'],
+    })
+
+    expect(adminCols.find((c) => c.value === 'draft')?.visible).toBe(false)
+    expect(adminCols.find((c) => c.value === 'cancelled')?.visible).toBe(false)
+    expect(adminCols.find((c) => c.value === 'todo')?.visible).toBe(true)
+    expect(adminCols[0].value).toBe('completed')
+    expect(adminCols[1].value).toBe('todo')
+
+    // Other user with no preference keeps global defaults visible
+    const devCols = applyKanbanPreferences(DEFAULT_TASK_COLUMNS, null)
+    expect(devCols.find((c) => c.value === 'draft')?.visible).toBe(true)
+    expect(devCols.find((c) => c.value === 'cancelled')?.visible).toBe(true)
+    expect(devCols[0].value).toBe('todo')
+
+    // Persist preference for adminUser in payload-preferences and verify isolation from devUser
+    await payload.delete({
+      collection: 'payload-preferences',
+      where: {
+        key: { equals: 'tasks-kanban-columns' },
+      },
+      overrideAccess: true,
+    })
+
+    await payload.create({
+      collection: 'payload-preferences',
+      data: {
+        key: 'tasks-kanban-columns',
+        user: {
+          relationTo: 'users',
+          value: adminUser.id,
+        },
+        value: {
+          visibility: { draft: false, blocked: false },
+        },
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+
+    const devPrefs = await payload.find({
+      collection: 'payload-preferences',
+      where: {
+        key: { equals: 'tasks-kanban-columns' },
+      },
+      user: devUser,
+      overrideAccess: false,
+    })
+    expect(devPrefs.totalDocs).toBe(0)
+
+    const adminPrefs = await payload.find({
+      collection: 'payload-preferences',
+      where: {
+        key: { equals: 'tasks-kanban-columns' },
+      },
+      user: adminUser,
+      overrideAccess: false,
+    })
+    expect(adminPrefs.totalDocs).toBe(1)
+
+    await payload.delete({
+      collection: 'payload-preferences',
+      where: {
+        key: { equals: 'tasks-kanban-columns' },
+      },
+      overrideAccess: true,
+    })
   })
 })
