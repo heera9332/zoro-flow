@@ -40,8 +40,16 @@ const mailPort = Number(process.env.MAIL_PORT || 465)
 const isSecure = process.env.MAIL_ENCRYPTION === 'ssl' || mailPort === 465
 
 export default buildConfig({
+  
   admin: {
     user: Users.slug,
+    autoLogin:
+      process.env.NODE_ENV === 'development'
+        ? {
+            email: 'admin@zoroflow.com',
+            prefillOnly: false,
+          }
+        : false,
     importMap: {
       baseDir: path.resolve(dirname),
     },
