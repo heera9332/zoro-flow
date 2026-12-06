@@ -1,0 +1,230 @@
+// Admin sidebar styling layered cleanly over Payload's built-in `.nav` markup.
+.nav {
+  background: var(--theme-elevation-50);
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--theme-elevation-150);
+
+  &__scroll {
+    --nav-padding-inline-start: 14px;
+    --nav-padding-inline-end: 14px;
+    --nav-padding-block-end: 20px;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+
+    &:hover {
+      scrollbar-color: var(--theme-elevation-200) transparent;
+    }
+
+    &::-webkit-scrollbar {
+      display: block;
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: transparent;
+      border-radius: 999px;
+    }
+
+    &:hover::-webkit-scrollbar-thumb {
+      background: var(--theme-elevation-200);
+    }
+  }
+
+  &__label {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--theme-elevation-500);
+  }
+
+  &-group {
+    margin-bottom: 12px;
+
+    & + .nav-group {
+      padding-top: 12px;
+      border-top: 1px solid var(--theme-elevation-100);
+    }
+
+    &__toggle {
+      align-items: center;
+      padding: 5px 10px;
+      margin-bottom: 4px;
+      border-radius: var(--style-radius-s);
+      font-size: 10.5px;
+      line-height: 1.2;
+      transition:
+        background-color 140ms ease,
+        color 140ms ease;
+
+      svg {
+        margin-top: 0;
+        width: 14px;
+        height: 14px;
+      }
+
+      &:hover,
+      &:focus-visible {
+        background: var(--theme-elevation-100);
+
+        .nav-group__label {
+          color: var(--theme-text);
+        }
+      }
+
+      &:focus-visible {
+        outline: var(--accessibility-outline);
+        outline-offset: -1px;
+      }
+    }
+
+    &__label {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--theme-elevation-500);
+      line-height: 1.2;
+    }
+
+    &__content {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+  }
+
+  &__link {
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 12px 7px 14px;
+    border-radius: var(--style-radius-m);
+    font-size: 14px;
+    line-height: 1.4;
+    font-weight: 500;
+    color: var(--theme-elevation-800);
+    text-decoration: none;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      box-shadow 140ms ease;
+
+    &-label {
+      display: block;
+      font-size: inherit;
+      line-height: inherit;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &:focus-visible {
+      outline: var(--accessibility-outline);
+      outline-offset: -1px;
+    }
+
+    &.active,
+    &:has(.nav__link-indicator) {
+      background: var(--theme-elevation-0);
+      color: var(--theme-text);
+      font-weight: 600;
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.05),
+        inset 0 0 0 1px var(--theme-elevation-150);
+    }
+  }
+
+  a.nav__link {
+    &:hover,
+    &:focus-visible {
+      text-decoration: none;
+      background: var(--theme-elevation-100);
+      color: var(--theme-text);
+    }
+
+    &:has(.nav__link-indicator):hover {
+      background: var(--theme-elevation-0);
+    }
+  }
+
+  &__link-indicator {
+    inset-inline-start: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 18px;
+    border-start-end-radius: 3px;
+    border-end-end-radius: 3px;
+    background: var(--theme-text);
+  }
+
+  &__controls {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    padding-top: 14px;
+    border-top: 1px solid var(--theme-elevation-150);
+    gap: 8px;
+
+    > :first-child {
+      margin-top: 0;
+    }
+  }
+
+  &__log-out {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--style-radius-m);
+    color: var(--theme-elevation-650);
+    text-decoration: none;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--theme-elevation-100);
+      color: var(--theme-text);
+      text-decoration: none;
+    }
+  }
+
+  @media (max-width: 768px) {
+    &__scroll {
+      --nav-padding-inline-start: var(--gutter-h);
+      --nav-padding-inline-end: var(--gutter-h);
+    }
+
+    &__link {
+      min-height: 40px;
+      padding: 8px 14px;
+      font-size: 15px;
+    }
+  }
+}
+
+html[data-theme='dark'] {
+  .nav {
+    &__link {
+      &.active,
+      &:has(.nav__link-indicator) {
+        background: var(--theme-elevation-100);
+        box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.28),
+          inset 0 0 0 1px var(--theme-elevation-200);
+      }
+    }
+
+    a.nav__link:has(.nav__link-indicator):hover {
+      background: var(--theme-elevation-100);
+    }
+  }
+}
