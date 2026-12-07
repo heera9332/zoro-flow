@@ -256,8 +256,7 @@ function CommentThreadItem({
 
   const totalNestedReplies = useMemo(() => countNestedReplies(node), [node])
 
-  const handleSubmitReply = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmitReply = async () => {
     if (!replyContent || isSubmittingReply) return
 
     setIsSubmittingReply(true)
@@ -302,8 +301,7 @@ function CommentThreadItem({
     }
   }
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSaveEdit = async () => {
     if (!editContent || isSavingEdit) return
 
     setIsSavingEdit(true)
@@ -479,7 +477,7 @@ function CommentThreadItem({
         )}
 
         {isEditing ? (
-          <form className="flex flex-col gap-2" onSubmit={(e) => void handleSaveEdit(e)}>
+          <div className="flex flex-col gap-2">
             <QuickRichTextInput
               ariaLabel="Edit comment"
               disabled={isSavingEdit}
@@ -489,7 +487,12 @@ function CommentThreadItem({
               placeholder="Edit your comment..."
             />
             <div className="flex items-center gap-1.5">
-              <Button disabled={isSavingEdit || !editContent} size="xs" type="submit">
+              <Button
+                disabled={isSavingEdit || !editContent}
+                onClick={() => void handleSaveEdit()}
+                size="xs"
+                type="button"
+              >
                 <Check className="h-3 w-3" />
                 <span>{isSavingEdit ? 'Saving...' : 'Save'}</span>
               </Button>
@@ -507,7 +510,7 @@ function CommentThreadItem({
                 <span>Cancel</span>
               </Button>
             </div>
-          </form>
+          </div>
         ) : (
           <CommentRichContent content={comment.content} />
         )}
@@ -522,10 +525,7 @@ function CommentThreadItem({
         )}
 
         {isReplying && (
-          <form
-            className="mt-3 flex flex-col gap-2 border-t border-solid border-border pt-2.5"
-            onSubmit={(e) => void handleSubmitReply(e)}
-          >
+          <div className="mt-3 flex flex-col gap-2 border-t border-solid border-border pt-2.5">
             <QuickRichTextInput
               ariaLabel={`Reply to ${authorName}`}
               disabled={isSubmittingReply}
@@ -534,7 +534,12 @@ function CommentThreadItem({
               placeholder={`Reply to ${authorName} (supports @mentions)...`}
             />
             <div className="flex items-center gap-1.5">
-              <Button disabled={isSubmittingReply || !replyContent} size="xs" type="submit">
+              <Button
+                disabled={isSubmittingReply || !replyContent}
+                onClick={() => void handleSubmitReply()}
+                size="xs"
+                type="button"
+              >
                 {isSubmittingReply ? 'Replying...' : 'Post Reply'}
               </Button>
               <Button
@@ -551,7 +556,7 @@ function CommentThreadItem({
                 Cancel
               </Button>
             </div>
-          </form>
+          </div>
         )}
 
         {replies.length > 0 && (
@@ -624,7 +629,14 @@ export function TaskCommentsSection(): React.ReactElement {
   const [isPosting, setIsPosting] = useState<boolean>(false)
   const [postError, setPostError] = useState<string | null>(null)
 
-  const canCreate = Boolean(permissions?.collections?.comments?.create)
+  const commentCreatePerm = permissions?.collections?.comments?.create as
+    | { permission?: boolean }
+    | boolean
+    | undefined
+  const canCreate = Boolean(
+    commentCreatePerm === true ||
+      (typeof commentCreatePerm === 'object' && commentCreatePerm?.permission)
+  )
   const commentUpdatePerm = permissions?.collections?.comments?.update as
     | { permission?: boolean; where?: unknown }
     | boolean
@@ -722,8 +734,7 @@ export function TaskCommentsSection(): React.ReactElement {
     })
   }, [])
 
-  const handleCreateComment = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleCreateComment = async () => {
     if (!taskId || !newCommentContent || isPosting) return
 
     setIsPosting(true)
@@ -853,10 +864,7 @@ export function TaskCommentsSection(): React.ReactElement {
       )}
 
       {canCreate && (
-        <form
-          className="flex flex-col gap-2 border-t border-solid border-border pt-3"
-          onSubmit={(e) => void handleCreateComment(e)}
-        >
+        <div className="flex flex-col gap-2 border-t border-solid border-border pt-3">
           <QuickRichTextInput
             ariaLabel="Add a comment"
             disabled={isPosting}
@@ -875,11 +883,16 @@ export function TaskCommentsSection(): React.ReactElement {
           )}
 
           <div className="flex items-center justify-end">
-            <Button disabled={isPosting || !newCommentContent} size="sm" type="submit">
+            <Button
+              disabled={isPosting || !newCommentContent}
+              onClick={() => void handleCreateComment()}
+              size="sm"
+              type="button"
+            >
               {isPosting ? 'Posting...' : 'Post Comment'}
             </Button>
           </div>
-        </form>
+        </div>
       )}
     </section>
   )
