@@ -54,14 +54,20 @@ export function UserSearchSelect({
   const [isSearching, setIsSearching] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
 
+  const handleSearchChange = (nextValue: string) => {
+    setSearch(nextValue)
+    if (!nextValue.trim()) {
+      abortRef.current?.abort()
+      setRemoteUsers([])
+      setIsSearching(false)
+    }
+  }
+
   useEffect(() => {
     if (!open) return
 
     const trimmed = search.trim()
     if (!trimmed) {
-      abortRef.current?.abort()
-      setRemoteUsers([])
-      setIsSearching(false)
       return
     }
 
@@ -135,7 +141,7 @@ export function UserSearchSelect({
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen)
         if (!nextOpen) {
-          setSearch('')
+          handleSearchChange('')
         }
       }}
       open={open}
@@ -165,7 +171,7 @@ export function UserSearchSelect({
       <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[240px]">
         <Command shouldFilter={false}>
           <CommandInput
-            onValueChange={setSearch}
+            onValueChange={handleSearchChange}
             placeholder="Search user by name or email..."
             value={search}
           />
