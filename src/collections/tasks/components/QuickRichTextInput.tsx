@@ -15,10 +15,13 @@ import {
   type EditorState,
   type TextFormatType,
 } from 'lexical'
+import { Bold, Italic, Strikethrough, Underline } from 'lucide-react'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { MentionsPlugin } from '@/features/mentions/client/MentionsPlugin'
 import '@/features/mentions/client/mentions.scss'
 import { MentionNode } from '@/features/mentions/nodes/MentionNode'
+import { cn } from '@/lib/utils'
 
 interface QuickRichTextInputProps {
   ariaLabel?: string
@@ -27,11 +30,15 @@ interface QuickRichTextInputProps {
   placeholder?: string
 }
 
-const FORMAT_BUTTONS: Array<{ format: TextFormatType; label: string; title: string }> = [
-  { format: 'bold', label: 'B', title: 'Bold' },
-  { format: 'italic', label: 'I', title: 'Italic' },
-  { format: 'underline', label: 'U', title: 'Underline' },
-  { format: 'strikethrough', label: 'S', title: 'Strikethrough' },
+const FORMAT_BUTTONS: Array<{
+  format: TextFormatType
+  icon: React.ComponentType<{ className?: string }>
+  title: string
+}> = [
+  { format: 'bold', icon: Bold, title: 'Bold' },
+  { format: 'italic', icon: Italic, title: 'Italic' },
+  { format: 'underline', icon: Underline, title: 'Underline' },
+  { format: 'strikethrough', icon: Strikethrough, title: 'Strikethrough' },
 ]
 
 function QuickToolbarPlugin({ disabled }: { disabled?: boolean }) {
@@ -61,20 +68,19 @@ function QuickToolbarPlugin({ disabled }: { disabled?: boolean }) {
   }, [editor])
 
   return (
-    <div aria-label="Rich text formatting" className="task-kanban-richtext__toolbar" role="toolbar">
+    <div
+      aria-label="Rich text formatting"
+      className="box-border flex items-center gap-0.5 border-b border-solid border-border bg-muted/60 px-1.5 py-1 rounded-t-md"
+      role="toolbar"
+    >
       {FORMAT_BUTTONS.map((btn) => {
         const isActive = Boolean(activeFormats[btn.format])
+        const Icon = btn.icon
         return (
-          <button
+          <Button
             aria-label={btn.title}
             aria-pressed={isActive}
-            className={[
-              'task-kanban-richtext__tool-btn',
-              `task-kanban-richtext__tool-btn--${btn.format}`,
-              isActive && 'task-kanban-richtext__tool-btn--active',
-            ]
-              .filter(Boolean)
-              .join(' ')}
+            className={cn('h-6 w-6 p-0', isActive && 'bg-accent text-accent-foreground')}
             disabled={disabled}
             key={btn.format}
             onClick={() => {
@@ -83,14 +89,16 @@ function QuickToolbarPlugin({ disabled }: { disabled?: boolean }) {
             onMouseDown={(e) => {
               e.preventDefault()
             }}
+            size="icon-xs"
             title={btn.title}
             type="button"
+            variant={isActive ? 'secondary' : 'ghost'}
           >
-            {btn.label}
-          </button>
+            <Icon className="h-3.5 w-3.5" />
+          </Button>
         )
       })}
-      <span className="task-kanban-richtext__hint">@ to mention</span>
+      <span className="ml-auto text-[10px] text-muted-foreground">@ to mention</span>
     </div>
   )
 }
@@ -106,12 +114,12 @@ export function QuickRichTextInput({
       namespace: 'TaskQuickAddRichText',
       nodes: [MentionNode],
       theme: {
-        paragraph: 'task-kanban-richtext__paragraph',
+        paragraph: 'm-0',
         text: {
-          bold: 'task-kanban-richtext__text--bold',
-          italic: 'task-kanban-richtext__text--italic',
-          underline: 'task-kanban-richtext__text--underline',
-          strikethrough: 'task-kanban-richtext__text--strikethrough',
+          bold: 'font-bold',
+          italic: 'italic',
+          underline: 'underline',
+          strikethrough: 'line-through',
         },
       },
       onError: (err: Error) => {
@@ -135,25 +143,27 @@ export function QuickRichTextInput({
 
   return (
     <div
-      className={[
-        'task-kanban-richtext',
-        disabled && 'task-kanban-richtext--disabled',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      className={cn(
+        'box-border flex flex-col rounded-md border border-solid border-input bg-background shadow-xs transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring',
+        disabled && 'pointer-events-none opacity-60'
+      )}
     >
       <LexicalComposer initialConfig={initialConfig}>
         <QuickToolbarPlugin disabled={disabled} />
-        <div className="task-kanban-richtext__editor-wrap">
+        <div className="relative">
           <RichTextPlugin
             ErrorBoundary={LexicalErrorBoundary}
             contentEditable={
               <ContentEditable
                 aria-label={ariaLabel}
-                className="task-kanban-richtext__input"
+                className="box-border min-h-[68px] max-h-[150px] overflow-y-auto px-2.5 py-2 text-[12.5px] leading-[1.45] text-foreground outline-none"
               />
             }
-            placeholder={<div className="task-kanban-richtext__placeholder">{placeholder}</div>}
+            placeholder={
+              <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 select-none text-[12px] leading-[1.45] text-muted-foreground">
+                {placeholder}
+              </div>
+            }
           />
           <HistoryPlugin />
           <OnChangePlugin ignoreSelectionChange onChange={handleEditorChange} />

@@ -1,5 +1,6 @@
 import type { ServerProps } from 'payload'
 import React from 'react'
+import '@/styles/tailwind-admin.css'
 import { loadAppAppearanceSafe } from '../service'
 import { AppAppearanceRuntime } from './AppAppearanceRuntime'
 

@@ -18,7 +18,7 @@ Purpose: Build an internal company management platform for projects, tasks, lead
 - Frontend: Next.js App Router and TypeScript.
 - CMS/backend: Payload CMS 3.x.
 - Primary database: PostgreSQL using Payload's supported PostgreSQL adapter.
-- UI: Tailwind CSS and shadcn/ui where suitable.
+- UI: Always use Tailwind CSS and shadcn/ui components (`src/components/ui/*`) whenever building or updating custom UI components (add missing shadcn primitives under `src/components/ui` rather than writing raw unstyled controls or custom CSS/SCSS sheets; inside Payload Admin, rely on `src/styles/tailwind-admin.css` without Tailwind preflight so Payload's built-in styles remain intact).
 - Validation: Zod where it adds value; retain Payload validation for collection data.
 - Realtime: Socket.IO only for features that genuinely need realtime updates.
 - Files: S3-compatible object storage; do not store large files in database rows.

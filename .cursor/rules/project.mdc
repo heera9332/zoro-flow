@@ -7,6 +7,7 @@ Follow the repository root `AGENTS.md` and the specifications in `docs/`.
 
 - Inspect existing code and versions before editing.
 - Use Next.js App Router, TypeScript, Payload CMS 3.x, and PostgreSQL through the compatible Payload adapter.
+- Whenever building or updating custom UI components, use shadcn/ui components (`src/components/ui/*`) and Tailwind CSS.
 - Do not introduce MongoDB as a second primary database.
 - Keep business logic and authorization server-side.
 - Implement dynamic database-backed roles, permissions, multiple roles per user, and own/team/all scopes as defined in `docs/RBAC_SPEC.md`.

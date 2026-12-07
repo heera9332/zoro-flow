@@ -5,6 +5,16 @@ import { formatAdminURL } from 'payload/shared'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DndProvider, useDrag, useDrop } from 'react-dnd'
 import { HTML5Backend } from 'react-dnd-html5-backend'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   DEFAULT_TASK_COLUMNS,
   type KanbanColumnConfig,
@@ -21,6 +31,7 @@ const TASK_COLUMN_TYPE = 'TASK_COLUMN'
 const DEFAULT_COLUMN_LIMIT = 20
 const COLUMN_LIMIT_OPTIONS = [10, 20, 50, 0] as const
 const KANBAN_PREFERENCES_KEY = 'tasks-kanban-columns'
+const UNASSIGNED_VALUE = '__unassigned__'
 
 type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 type TaskType = 'task' | 'bug' | 'feature'
@@ -269,11 +280,7 @@ function KanbanCard({
     >
       <div className="task-kanban-card__top">
         <div className="task-kanban-card__badges">
-          <span
-            className={`task-kanban-card__type task-kanban-card__type--${task.type || 'task'}`}
-          >
-            {task.type || 'task'}
-          </span>
+          <Badge variant={task.type || 'task'}>{task.type || 'task'}</Badge>
           <span
             className={`task-kanban-card__priority task-kanban-card__priority--${task.priority || 'medium'}`}
           >
@@ -356,13 +363,16 @@ function InlineTaskComposer({
   }
 
   const displayedError = localError || submitError
+  const selectValue = assignee || UNASSIGNED_VALUE
 
   return (
-    <form className="task-kanban-inline-form" onSubmit={(e) => void handleSubmit(e)}>
-      <input
+    <form
+      className="box-border flex flex-col gap-2 rounded-lg border border-solid border-border bg-card p-2.5 shadow-xs"
+      onSubmit={(e) => void handleSubmit(e)}
+    >
+      <Input
         aria-label={`New task title in ${columnLabel}`}
         autoFocus
-        className="task-kanban-inline-form__input"
         disabled={isSubmitting}
         maxLength={140}
         onChange={(e) => {
@@ -386,46 +396,43 @@ function InlineTaskComposer({
         onChange={setDescription}
       />
 
-      <select
-        aria-label="Assign task to"
-        className="task-kanban-inline-form__select"
+      <Select
         disabled={isSubmitting}
-        onChange={(e) => setAssignee(e.target.value)}
-        value={assignee}
+        onValueChange={(value) => setAssignee(value === UNASSIGNED_VALUE ? '' : value)}
+        value={selectValue}
       >
-        <option value="">Unassigned</option>
-        {assignableUsers.map((u) => {
-          const label = u.displayName ? `${u.displayName} (${u.email})` : u.email
-          return (
-            <option key={String(u.id)} value={String(u.id)}>
-              {label}
-            </option>
-          )
-        })}
-      </select>
+        <SelectTrigger aria-label="Assign task to">
+          <SelectValue placeholder="Assign to..." />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={UNASSIGNED_VALUE}>Unassigned</SelectItem>
+          {assignableUsers.map((u) => {
+            const label = u.displayName ? `${u.displayName} (${u.email})` : u.email
+            return (
+              <SelectItem key={String(u.id)} value={String(u.id)}>
+                {label}
+              </SelectItem>
+            )
+          })}
+        </SelectContent>
+      </Select>
 
       {displayedError && (
-        <div className="task-kanban-inline-form__error" role="alert">
+        <div
+          className="rounded-sm bg-destructive/10 px-2 py-1 text-[11.5px] leading-snug text-destructive"
+          role="alert"
+        >
           {displayedError}
         </div>
       )}
 
-      <div className="task-kanban-inline-form__actions">
-        <button
-          className="task-kanban-inline-form__submit"
-          disabled={isSubmitting || !title.trim()}
-          type="submit"
-        >
+      <div className="flex items-center gap-1.5">
+        <Button disabled={isSubmitting || !title.trim()} size="sm" type="submit">
           {isSubmitting ? 'Adding...' : 'Add'}
-        </button>
-        <button
-          className="task-kanban-inline-form__cancel"
-          disabled={isSubmitting}
-          onClick={onCancel}
-          type="button"
-        >
+        </Button>
+        <Button disabled={isSubmitting} onClick={onCancel} size="sm" type="button" variant="outline">
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   )
