@@ -72,7 +72,7 @@ function QuickToolbarPlugin({ disabled }: { disabled?: boolean }) {
   return (
     <div
       aria-label="Rich text formatting"
-      className="box-border flex items-center gap-0.5 border-b border-solid border-border bg-muted/60 px-1.5 py-1 rounded-t-md"
+      className="box-border flex items-center gap-0.5 rounded-t-md border-0 border-b border-solid border-border bg-muted/60 px-2 py-1.5"
       role="toolbar"
     >
       {FORMAT_BUTTONS.map((btn) => {
@@ -162,11 +162,11 @@ export function QuickRichTextInput({
             contentEditable={
               <ContentEditable
                 aria-label={ariaLabel}
-                className="box-border min-h-[68px] max-h-[150px] overflow-y-auto px-2.5 py-2 text-[12.5px] leading-[1.45] text-foreground outline-none"
+                className="box-border min-h-[72px] max-h-[160px] overflow-y-auto px-3 py-2 text-[13px] leading-[1.45] text-foreground outline-none"
               />
             }
             placeholder={
-              <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 select-none text-[12px] leading-[1.45] text-muted-foreground">
+              <div className="pointer-events-none absolute top-2 left-3 right-3 select-none text-[12.5px] leading-[1.45] text-muted-foreground">
                 {placeholder}
               </div>
             }

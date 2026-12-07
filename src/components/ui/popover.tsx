@@ -16,7 +16,7 @@ const PopoverContent = React.forwardRef<
     <PopoverPrimitive.Content
       align={align}
       className={cn(
-        'box-border z-50 w-72 rounded-md border border-solid border-border bg-popover p-0 text-popover-foreground shadow-md outline-none',
+        'box-border z-[var(--z-popup,60)] w-72 rounded-md border border-solid border-border bg-popover p-0 font-sans text-popover-foreground shadow-md outline-none',
         className
       )}
       data-slot="popover-content"

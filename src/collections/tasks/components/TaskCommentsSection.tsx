@@ -155,7 +155,7 @@ function renderLexicalNodes(nodes: LexicalNodeLike[], keyPrefix: string): React.
     if (node.type === 'quote') {
       return (
         <blockquote
-          className="my-1 border-l-2 border-solid border-border pl-2.5 text-muted-foreground italic"
+          className="my-1.5 border-0 border-l-2 border-solid border-border pl-3 text-muted-foreground italic"
           key={key}
         >
           {children}
@@ -373,7 +373,7 @@ function CommentThreadItem({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="box-border rounded-lg border border-solid border-border bg-card p-3 shadow-xs">
+      <div className="box-border rounded-lg border border-solid border-border bg-background p-3.5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -525,7 +525,7 @@ function CommentThreadItem({
         )}
 
         {isReplying && (
-          <div className="mt-3 flex flex-col gap-2 border-t border-solid border-border pt-2.5">
+          <div className="mt-3 flex flex-col gap-2 border-0 border-t border-solid border-border pt-3">
             <QuickRichTextInput
               ariaLabel={`Reply to ${authorName}`}
               disabled={isSubmittingReply}
@@ -585,8 +585,8 @@ function CommentThreadItem({
       {replies.length > 0 && !collapsed && (
         <div
           className={cn(
-            'flex flex-col gap-2 border-l-2 border-solid border-border',
-            depth < 4 ? 'ml-3 pl-3.5' : 'ml-1 pl-2.5'
+            'flex flex-col gap-2 border-0 border-l-2 border-solid border-border',
+            depth < 4 ? 'ml-3.5 pl-3.5' : 'ml-1.5 pl-2.5'
           )}
         >
           {replies.map((child) => (
@@ -780,12 +780,12 @@ export function TaskCommentsSection(): React.ReactElement {
 
   if (!taskId) {
     return (
-      <section className="box-border my-4 rounded-lg border border-dashed border-border bg-muted/40 p-4">
-        <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+      <section className="box-border mt-6 rounded-lg border border-dashed border-border bg-muted/40 p-4">
+        <div className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
           <MessageSquare className="h-4 w-4 text-muted-foreground" />
           <span>Comments</span>
         </div>
-        <p className="m-0 mt-1 text-[12px] text-muted-foreground">
+        <p className="m-0 mt-1 text-[12.5px] text-muted-foreground">
           Save this task first to view and post comments.
         </p>
       </section>
@@ -795,20 +795,20 @@ export function TaskCommentsSection(): React.ReactElement {
   return (
     <section
       aria-label="Task comments"
-      className="box-border my-4 flex flex-col gap-3 rounded-lg border border-solid border-border bg-muted/30 p-4"
+      className="box-border mt-6 flex flex-col gap-3.5 rounded-lg border border-solid border-border bg-card p-5 shadow-xs"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-4 w-4 text-foreground" />
-          <h3 className="m-0 text-[14px] font-semibold text-foreground">Comments</h3>
-          <Badge className="px-1.5 py-0 text-[10.5px]" variant="secondary">
+          <h3 className="m-0 text-[15px] font-semibold leading-tight text-foreground">Comments</h3>
+          <Badge className="px-1.5 py-0.5 text-[10.5px] leading-none" variant="secondary">
             {comments.length}
           </Badge>
         </div>
 
         <Button
           aria-label="Refresh comments"
-          className="h-7 gap-1 px-2 text-[11.5px] text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground"
           disabled={isLoading || isRefreshing}
           onClick={() => void fetchComments({ silent: true })}
           size="xs"
@@ -864,7 +864,7 @@ export function TaskCommentsSection(): React.ReactElement {
       )}
 
       {canCreate && (
-        <div className="flex flex-col gap-2 border-t border-solid border-border pt-3">
+        <div className="flex flex-col gap-2.5 border-0 border-t border-solid border-border pt-3.5">
           <QuickRichTextInput
             ariaLabel="Add a comment"
             disabled={isPosting}

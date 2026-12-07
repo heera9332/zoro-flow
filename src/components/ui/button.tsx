@@ -4,24 +4,26 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'box-border inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border-0 text-[12px] font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'box-border inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-[12.5px] font-medium leading-none transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-xs hover:opacity-90',
-        destructive: 'bg-destructive text-destructive-foreground shadow-xs hover:opacity-90',
+        default: 'border-0 bg-primary text-primary-foreground shadow-xs hover:opacity-90',
+        destructive:
+          'border-0 bg-destructive text-destructive-foreground shadow-xs hover:opacity-90',
         outline:
           'border border-solid border-input bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground',
-        secondary: 'bg-secondary text-secondary-foreground shadow-xs hover:bg-accent',
-        ghost: 'bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground',
-        link: 'bg-transparent text-primary underline-offset-4 hover:underline',
+        secondary: 'border-0 bg-secondary text-secondary-foreground shadow-xs hover:bg-accent',
+        ghost:
+          'border-0 bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground',
+        link: 'border-0 bg-transparent text-primary underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-8 px-3 py-1.5',
-        sm: 'h-7 rounded-md px-2.5 text-[12px]',
-        xs: 'h-6 rounded-sm px-2 text-[11px]',
-        lg: 'h-9 rounded-md px-4',
-        icon: 'h-8 w-8',
+        default: 'h-9 px-3.5 py-2 text-[13px]',
+        sm: 'h-8 rounded-md px-3 text-[12.5px]',
+        xs: 'h-7 rounded-sm px-2.5 text-[12px]',
+        lg: 'h-10 rounded-md px-4 text-[13.5px]',
+        icon: 'h-9 w-9',
         'icon-xs': 'h-6 w-6 rounded-sm',
       },
     },

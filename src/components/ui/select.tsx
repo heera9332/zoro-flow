@@ -65,7 +65,7 @@ const SelectContent = React.forwardRef<
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       className={cn(
-        'box-border relative z-50 max-h-60 min-w-[8rem] overflow-hidden rounded-md border border-solid border-border bg-popover text-popover-foreground shadow-md',
+        'box-border relative z-[var(--z-popup,60)] max-h-60 min-w-[8rem] overflow-hidden rounded-md border border-solid border-border bg-popover font-sans text-popover-foreground shadow-md',
         position === 'popper' && 'translate-y-1',
         className
       )}

@@ -150,7 +150,7 @@ export function UserSearchSelect({
         <Button
           aria-expanded={open}
           aria-label={ariaLabel}
-          className="h-8 w-full justify-between px-2.5 font-normal"
+          className="h-9 w-full justify-between px-3 font-normal"
           disabled={disabled}
           role="combobox"
           type="button"
@@ -158,7 +158,7 @@ export function UserSearchSelect({
         >
           <span
             className={cn(
-              'truncate text-left text-[12.5px]',
+              'truncate text-left text-[13px]',
               !value && 'text-muted-foreground'
             )}
           >
