@@ -1,40 +1,26 @@
 'use client'
 
 import { Link, Popup, useAuth, useConfig } from '@payloadcms/ui'
+import { RefreshCw } from 'lucide-react'
 import { formatAdminURL } from 'payload/shared'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import {
+  NOTIFICATION_CACHE_TTL_MS,
+  type FilterTab,
+  type NotificationItem,
+  type NotificationType,
+  applyMarkAllReadToCache,
+  applyReadToggleToCache,
+  clearNotificationCache,
+  invalidateNotificationListsCache,
+  isCacheFresh,
+  readNotificationCache,
+  writeTabCache,
+  writeUnreadCountCache,
+} from './notificationCache'
 import './NotificationBell.scss'
-
-type NotificationType =
-  | 'task_assigned'
-  | 'mention'
-  | 'task_completed'
-  | 'comment_reply'
-  | 'due_date_reminder'
-  | 'project_invitation'
-  | 'project_updated'
-  | 'team_membership'
-  | 'team_updated'
-  | 'system'
-
-interface NotificationSender {
-  id: string | number
-  displayName?: string | null
-  email?: string | null
-}
-
-interface NotificationItem {
-  id: string | number
-  type: NotificationType
-  title: string
-  message?: string | null
-  link?: string | null
-  read: boolean
-  createdAt: string
-  sender?: NotificationSender | string | number | null
-}
-
-type FilterTab = 'all' | 'unread'
 
 const TYPE_META: Record<
   NotificationType,
@@ -189,47 +175,69 @@ function SettingsIcon() {
   )
 }
 
-export function NotificationBell(): React.ReactElement | null {
-  const { user } = useAuth()
-  const {
-    config: {
-      admin: {
-        routes: { account: accountRoute },
-      },
-      routes: { admin: adminRoute, api: apiRoute = '/api' },
-    },
-  } = useConfig()
+interface NotificationBellInnerProps {
+  accountRoute: `/${string}`
+  adminRoute: string
+  apiRoute: string
+  userId: string | number
+}
 
-  const userId = user?.id
+function NotificationBellInner({
+  accountRoute,
+  adminRoute,
+  apiRoute,
+  userId,
+}: NotificationBellInnerProps): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
-  const [items, setItems] = useState<NotificationItem[]>([])
-  const [unreadCount, setUnreadCount] = useState<number>(0)
+  const [items, setItems] = useState<NotificationItem[]>(
+    () => readNotificationCache(userId).all?.items ?? []
+  )
+  const [unreadCount, setUnreadCount] = useState<number>(
+    () => readNotificationCache(userId).unreadCount ?? 0
+  )
   const [isLoading, setIsLoading] = useState<boolean>(false)
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
   const [isMarkingAll, setIsMarkingAll] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchUnreadCount = useCallback(async () => {
-    if (!userId) return
-    try {
-      const res = await fetch(`${apiRoute}/notifications/unread-count`, {
-        credentials: 'include',
-      })
-      if (!res.ok) return
-      const data = (await res.json()) as { unreadCount?: number }
-      if (typeof data.unreadCount === 'number') {
-        setUnreadCount(data.unreadCount)
-      }
-    } catch {
-      // Ignore transient network errors during background polling
-    }
-  }, [apiRoute, userId])
+  const activeTabRef = useRef<FilterTab>(activeTab)
+  const isOpenRef = useRef<boolean>(isOpen)
+  const listAbortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    activeTabRef.current = activeTab
+  }, [activeTab])
+
+  useEffect(() => {
+    isOpenRef.current = isOpen
+  }, [isOpen])
 
   const fetchNotifications = useCallback(
-    async (tab: FilterTab) => {
-      if (!userId) return
-      setIsLoading(true)
+    async (tab: FilterTab, options?: { force?: boolean; showBlockingLoader?: boolean }) => {
+      const cached = readNotificationCache(userId)[tab]
+      const hasCached = Boolean(cached)
+      const isFresh = isCacheFresh(cached?.fetchedAt, NOTIFICATION_CACHE_TTL_MS)
+
+      if (!options?.force && hasCached && isFresh) {
+        if (activeTabRef.current === tab) {
+          setItems(cached!.items)
+          setError(null)
+        }
+        return
+      }
+
+      listAbortRef.current?.abort()
+      const controller = new AbortController()
+      listAbortRef.current = controller
+
+      if (options?.showBlockingLoader || !hasCached) {
+        setIsLoading(true)
+      } else {
+        setIsRefreshing(true)
+      }
       setError(null)
+
       try {
         const params = new URLSearchParams({
           sort: '-createdAt',
@@ -243,33 +251,88 @@ export function NotificationBell(): React.ReactElement | null {
 
         const res = await fetch(`${apiRoute}/notifications?${params.toString()}`, {
           credentials: 'include',
+          signal: controller.signal,
         })
         if (!res.ok) {
           throw new Error('Failed to load notifications')
         }
         const data = (await res.json()) as { docs?: NotificationItem[] }
-        setItems(Array.isArray(data.docs) ? data.docs : [])
-      } catch {
-        setError('Could not load notifications')
+        const docs = Array.isArray(data.docs) ? data.docs : []
+        writeTabCache(userId, tab, docs)
+        if (activeTabRef.current === tab) {
+          setItems(docs)
+        }
+      } catch (err: unknown) {
+        if ((err as Error)?.name === 'AbortError') return
+        if (!hasCached && activeTabRef.current === tab) {
+          setError('Could not load notifications')
+        }
       } finally {
-        setIsLoading(false)
+        if (!controller.signal.aborted) {
+          setIsLoading(false)
+          setIsRefreshing(false)
+        }
       }
     },
     [apiRoute, userId]
   )
 
+  const fetchUnreadCount = useCallback(
+    async (options?: { force?: boolean }) => {
+      const cache = readNotificationCache(userId)
+      if (!options?.force && isCacheFresh(cache.unreadFetchedAt, NOTIFICATION_CACHE_TTL_MS)) {
+        return
+      }
+
+      try {
+        const res = await fetch(`${apiRoute}/notifications/unread-count`, {
+          credentials: 'include',
+        })
+        if (!res.ok) return
+        const data = (await res.json()) as { unreadCount?: number }
+        if (typeof data.unreadCount !== 'number') return
+
+        const prevCachedCount = readNotificationCache(userId).unreadCount
+        writeUnreadCountCache(userId, data.unreadCount)
+        setUnreadCount(data.unreadCount)
+
+        if (prevCachedCount !== null && prevCachedCount !== data.unreadCount) {
+          invalidateNotificationListsCache(userId)
+          if (isOpenRef.current) {
+            void fetchNotifications(activeTabRef.current, { force: true })
+          }
+        }
+      } catch {
+        // Ignore transient network errors during background polling
+      }
+    },
+    [apiRoute, fetchNotifications, userId]
+  )
+
   useEffect(() => {
-    if (!userId) return
     let active = true
 
-    const loadCount = () => {
+    const pollCount = (force = false) => {
+      const cache = readNotificationCache(userId)
+      if (!force && isCacheFresh(cache.unreadFetchedAt, NOTIFICATION_CACHE_TTL_MS)) {
+        return
+      }
+
       void fetch(`${apiRoute}/notifications/unread-count`, {
         credentials: 'include',
       })
         .then((res) => (res.ok ? res.json() : null))
         .then((data: { unreadCount?: number } | null) => {
-          if (active && typeof data?.unreadCount === 'number') {
-            setUnreadCount(data.unreadCount)
+          if (!active || typeof data?.unreadCount !== 'number') return
+          const prevCachedCount = readNotificationCache(userId).unreadCount
+          writeUnreadCountCache(userId, data.unreadCount)
+          setUnreadCount(data.unreadCount)
+
+          if (prevCachedCount !== null && prevCachedCount !== data.unreadCount) {
+            invalidateNotificationListsCache(userId)
+            if (isOpenRef.current) {
+              void fetchNotifications(activeTabRef.current, { force: true })
+            }
           }
         })
         .catch(() => {
@@ -277,16 +340,16 @@ export function NotificationBell(): React.ReactElement | null {
         })
     }
 
-    loadCount()
+    pollCount(false)
 
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadCount()
+        pollCount(true)
       }
-    }, 30_000)
+    }, NOTIFICATION_CACHE_TTL_MS)
 
     const handleFocus = () => {
-      loadCount()
+      pollCount(false)
     }
     window.addEventListener('focus', handleFocus)
 
@@ -294,32 +357,77 @@ export function NotificationBell(): React.ReactElement | null {
       active = false
       clearInterval(interval)
       window.removeEventListener('focus', handleFocus)
+      listAbortRef.current?.abort()
     }
-  }, [apiRoute, userId])
+  }, [apiRoute, fetchNotifications, userId])
+
+  const getInitialItemsForTab = useCallback(
+    (tab: FilterTab): { docs: NotificationItem[]; hasTabCache: boolean } => {
+      const cache = readNotificationCache(userId)
+      const tabCache = cache[tab]
+      if (tabCache) {
+        return { docs: tabCache.items, hasTabCache: true }
+      }
+      if (tab === 'unread' && cache.all) {
+        return {
+          docs: cache.all.items.filter((n) => !n.read),
+          hasTabCache: false,
+        }
+      }
+      return { docs: [], hasTabCache: false }
+    },
+    [userId]
+  )
 
   const handleOpenPanel = useCallback(() => {
     setIsOpen(true)
+    const { docs, hasTabCache } = getInitialItemsForTab(activeTab)
+    if (hasTabCache || docs.length > 0) {
+      setItems(docs)
+      setError(null)
+    }
     void fetchUnreadCount()
     void fetchNotifications(activeTab)
-  }, [activeTab, fetchNotifications, fetchUnreadCount])
+  }, [activeTab, fetchNotifications, fetchUnreadCount, getInitialItemsForTab])
 
   const handleTabChange = useCallback(
     (nextTab: FilterTab) => {
       setActiveTab(nextTab)
+      activeTabRef.current = nextTab
+      const { docs, hasTabCache } = getInitialItemsForTab(nextTab)
+      if (hasTabCache || docs.length > 0) {
+        setItems(docs)
+        setError(null)
+      }
       void fetchNotifications(nextTab)
     },
-    [fetchNotifications]
+    [fetchNotifications, getInitialItemsForTab]
   )
+
+  const handleManualRefresh = useCallback(() => {
+    void fetchUnreadCount({ force: true })
+    void fetchNotifications(activeTab, { force: true })
+  }, [activeTab, fetchNotifications, fetchUnreadCount])
 
   const handleToggleRead = useCallback(
     async (item: NotificationItem, nextRead: boolean) => {
-      setItems((prev) => {
-        if (activeTab === 'unread' && nextRead) {
-          return prev.filter((n) => n.id !== item.id)
-        }
-        return prev.map((n) => (n.id === item.id ? { ...n, read: nextRead } : n))
-      })
-      setUnreadCount((prev) => Math.max(0, prev + (nextRead ? -1 : 1)))
+      const updatedCache = applyReadToggleToCache(userId, item, nextRead)
+      const nextList = updatedCache[activeTab]?.items
+      if (nextList) {
+        setItems(nextList)
+      } else {
+        setItems((prev) => {
+          if (activeTab === 'unread' && nextRead) {
+            return prev.filter((n) => n.id !== item.id)
+          }
+          return prev.map((n) => (n.id === item.id ? { ...n, read: nextRead } : n))
+        })
+      }
+      if (typeof updatedCache.unreadCount === 'number') {
+        setUnreadCount(updatedCache.unreadCount)
+      } else {
+        setUnreadCount((prev) => Math.max(0, prev + (nextRead ? -1 : 1)))
+      }
 
       try {
         const res = await fetch(`${apiRoute}/notifications/${item.id}`, {
@@ -332,11 +440,12 @@ export function NotificationBell(): React.ReactElement | null {
           throw new Error('Failed to update notification')
         }
       } catch {
-        void fetchUnreadCount()
-        void fetchNotifications(activeTab)
+        invalidateNotificationListsCache(userId)
+        void fetchUnreadCount({ force: true })
+        void fetchNotifications(activeTab, { force: true })
       }
     },
-    [activeTab, apiRoute, fetchNotifications, fetchUnreadCount]
+    [activeTab, apiRoute, fetchNotifications, fetchUnreadCount, userId]
   )
 
   const handleMarkAllRead = useCallback(async () => {
@@ -350,17 +459,24 @@ export function NotificationBell(): React.ReactElement | null {
       if (!res.ok) {
         throw new Error('Failed to mark all notifications as read')
       }
+      const updatedCache = applyMarkAllReadToCache(userId)
       setUnreadCount(0)
-      setItems((prev) =>
-        activeTab === 'unread' ? [] : prev.map((n) => ({ ...n, read: true }))
-      )
+      const nextList = updatedCache[activeTab]?.items
+      if (nextList) {
+        setItems(nextList)
+      } else {
+        setItems((prev) =>
+          activeTab === 'unread' ? [] : prev.map((n) => ({ ...n, read: true }))
+        )
+      }
     } catch {
-      void fetchUnreadCount()
-      void fetchNotifications(activeTab)
+      invalidateNotificationListsCache(userId)
+      void fetchUnreadCount({ force: true })
+      void fetchNotifications(activeTab, { force: true })
     } finally {
       setIsMarkingAll(false)
     }
-  }, [activeTab, apiRoute, fetchNotifications, fetchUnreadCount, isMarkingAll, unreadCount])
+  }, [activeTab, apiRoute, fetchNotifications, fetchUnreadCount, isMarkingAll, unreadCount, userId])
 
   const groupedItems = useMemo(() => {
     const groups: Record<'Today' | 'Yesterday' | 'Earlier', NotificationItem[]> = {
@@ -375,10 +491,6 @@ export function NotificationBell(): React.ReactElement | null {
       .filter((label) => groups[label].length > 0)
       .map((label) => ({ label, docs: groups[label] }))
   }, [items])
-
-  if (!userId) {
-    return null
-  }
 
   const allNotificationsUrl = formatAdminURL({
     adminRoute,
@@ -439,6 +551,19 @@ export function NotificationBell(): React.ReactElement | null {
               >
                 {isMarkingAll ? 'Marking...' : 'Mark all read'}
               </button>
+              <Button
+                aria-label="Refresh notifications"
+                className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                data-popup-prevent-close
+                disabled={isLoading || isRefreshing}
+                onClick={handleManualRefresh}
+                size="icon-xs"
+                title="Refresh notifications"
+                type="button"
+                variant="ghost"
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', (isLoading || isRefreshing) && 'animate-spin')} />
+              </Button>
               <Link
                 aria-label="Notification preferences"
                 className="notification-panel__icon-link"
@@ -486,19 +611,19 @@ export function NotificationBell(): React.ReactElement | null {
           </div>
 
           <div className="notification-panel__body">
-            {isLoading ? (
+            {isLoading && groupedItems.length === 0 ? (
               <div className="notification-panel__state">
                 <span className="notification-panel__state-desc">
                   Loading notifications...
                 </span>
               </div>
-            ) : error ? (
+            ) : error && groupedItems.length === 0 ? (
               <div className="notification-panel__state">
                 <span className="notification-panel__state-title">{error}</span>
                 <button
                   className="notification-panel__retry-btn"
                   data-popup-prevent-close
-                  onClick={() => void fetchNotifications(activeTab)}
+                  onClick={() => void fetchNotifications(activeTab, { force: true, showBlockingLoader: true })}
                   type="button"
                 >
                   Retry
@@ -637,6 +762,43 @@ export function NotificationBell(): React.ReactElement | null {
       )}
       size="large"
       verticalAlign="bottom"
+    />
+  )
+}
+
+export function NotificationBell(): React.ReactElement | null {
+  const { user } = useAuth()
+  const {
+    config: {
+      admin: {
+        routes: { account: accountRoute },
+      },
+      routes: { admin: adminRoute, api: apiRoute = '/api' },
+    },
+  } = useConfig()
+
+  const userId = user?.id
+  const prevUserIdRef = useRef<string | number | undefined>(userId)
+
+  useEffect(() => {
+    const prevId = prevUserIdRef.current
+    if (prevId !== undefined && prevId !== userId) {
+      clearNotificationCache(prevId)
+    }
+    prevUserIdRef.current = userId
+  }, [userId])
+
+  if (!userId) {
+    return null
+  }
+
+  return (
+    <NotificationBellInner
+      accountRoute={accountRoute}
+      adminRoute={adminRoute}
+      apiRoute={apiRoute}
+      key={String(userId)}
+      userId={userId}
     />
   )
 }
