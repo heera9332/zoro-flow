@@ -9,13 +9,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
   DEFAULT_TASK_COLUMNS,
   type KanbanColumnConfig,
   type TaskStatusDoc,
@@ -24,6 +17,7 @@ import {
   slugifyColumnStatus,
 } from '../constants'
 import { QuickRichTextInput } from './QuickRichTextInput'
+import { type AssignableUserOption, UserSearchSelect } from './UserSearchSelect'
 import './TaskKanbanBoard.scss'
 
 const TASK_CARD_TYPE = 'TASK_CARD'
@@ -31,16 +25,9 @@ const TASK_COLUMN_TYPE = 'TASK_COLUMN'
 const DEFAULT_COLUMN_LIMIT = 20
 const COLUMN_LIMIT_OPTIONS = [10, 20, 50, 0] as const
 const KANBAN_PREFERENCES_KEY = 'tasks-kanban-columns'
-const UNASSIGNED_VALUE = '__unassigned__'
 
 type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 type TaskType = 'task' | 'bug' | 'feature'
-
-interface AssignableUserOption {
-  id: string | number
-  displayName?: string | null
-  email: string
-}
 
 interface PopulatedRef {
   id: string | number
@@ -330,6 +317,7 @@ function KanbanCard({
 }
 
 function InlineTaskComposer({
+  apiRoute,
   assignableUsers,
   columnLabel,
   defaultAssigneeId,
@@ -338,6 +326,7 @@ function InlineTaskComposer({
   onSubmit,
   submitError,
 }: {
+  apiRoute: string
   assignableUsers: AssignableUserOption[]
   columnLabel: string
   defaultAssigneeId: string
@@ -363,7 +352,6 @@ function InlineTaskComposer({
   }
 
   const displayedError = localError || submitError
-  const selectValue = assignee || UNASSIGNED_VALUE
 
   return (
     <form
@@ -396,26 +384,14 @@ function InlineTaskComposer({
         onChange={setDescription}
       />
 
-      <Select
+      <UserSearchSelect
+        apiRoute={apiRoute}
+        ariaLabel="Assign task to"
         disabled={isSubmitting}
-        onValueChange={(value) => setAssignee(value === UNASSIGNED_VALUE ? '' : value)}
-        value={selectValue}
-      >
-        <SelectTrigger aria-label="Assign task to">
-          <SelectValue placeholder="Assign to..." />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={UNASSIGNED_VALUE}>Unassigned</SelectItem>
-          {assignableUsers.map((u) => {
-            const label = u.displayName ? `${u.displayName} (${u.email})` : u.email
-            return (
-              <SelectItem key={String(u.id)} value={String(u.id)}>
-                {label}
-              </SelectItem>
-            )
-          })}
-        </SelectContent>
-      </Select>
+        initialUsers={assignableUsers}
+        onChange={setAssignee}
+        value={assignee}
+      />
 
       {displayedError && (
         <div
@@ -440,6 +416,7 @@ function InlineTaskComposer({
 
 function KanbanColumn({
   adminRoute,
+  apiRoute,
   assignableUsers,
   canEdit,
   canReorderColumns,
@@ -462,6 +439,7 @@ function KanbanColumn({
   visibleLimit,
 }: {
   adminRoute: string
+  apiRoute: string
   assignableUsers: AssignableUserOption[]
   canEdit: boolean
   canReorderColumns: boolean
@@ -623,6 +601,7 @@ function KanbanColumn({
         <div className="task-kanban-column__footer">
           {isAdding ? (
             <InlineTaskComposer
+              apiRoute={apiRoute}
               assignableUsers={assignableUsers}
               columnLabel={column.label}
               defaultAssigneeId={defaultAssigneeId}
@@ -1723,6 +1702,7 @@ export function TaskKanbanBoard({
               return (
                 <KanbanColumn
                   adminRoute={adminRoute}
+                  apiRoute={apiRoute}
                   assignableUsers={assignableUsers}
                   canEdit={canUpdateTasks}
                   canReorderColumns={Boolean(userId)}
