@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { logAuditEvent } from '@/services/auditService'
 import {
+  dispatchNewJoineeNotifications,
   dispatchUserTeamNotifications,
   hydrateNotificationPreferences,
   protectGoogleAccountFields,
@@ -57,6 +58,7 @@ export const usersHooks: NonNullable<CollectionConfig['hooks']> = {
       }
 
       await dispatchUserTeamNotifications({ doc, req, operation, previousDoc })
+      await dispatchNewJoineeNotifications({ doc, req, operation })
     },
   ],
   afterDelete: [

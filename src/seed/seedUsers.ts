@@ -156,6 +156,9 @@ export async function seedUsers(
           status: userConfig.status,
           profile: userConfig.profile,
         },
+        context: {
+          skipNewJoineeNotifications: true,
+        },
         overrideAccess: true,
       })
       userDocs[userConfig.email] = created.id

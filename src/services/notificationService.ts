@@ -14,6 +14,7 @@ export type NotificationType =
   | 'project_updated'
   | 'team_membership'
   | 'team_updated'
+  | 'new_joinee'
   | 'system'
 
 export type NotificationChannel = 'inApp' | 'email'
@@ -93,6 +94,10 @@ export const NOTIFICATION_EVENT_TARGETS: Record<
   team_updated: [
     { category: 'projects', key: 'projectUpdates' },
   ],
+  new_joinee: [
+    { category: 'activityAndUpdates', key: 'newJoinees' },
+    { category: 'projects', key: 'membershipChanges' },
+  ],
   system: [
     { category: 'systemAndInfrastructure', key: 'systemAlerts' },
   ],
@@ -136,6 +141,7 @@ export function isNotificationEnabled(
     project_updated: 'projectUpdated',
     team_membership: 'teamMembership',
     team_updated: 'teamUpdated',
+    new_joinee: 'newJoinee',
     system: 'system',
   }
   const legacyKey = legacyMap[type]

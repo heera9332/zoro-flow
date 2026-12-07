@@ -35,6 +35,7 @@ const TYPE_META: Record<
   project_updated: { label: 'Project', tone: 'neutral' },
   team_membership: { label: 'Team', tone: 'warning' },
   team_updated: { label: 'Team', tone: 'neutral' },
+  new_joinee: { label: 'New Joinee', tone: 'accent' },
   system: { label: 'System', tone: 'error' },
 }
 
@@ -136,6 +137,15 @@ function TypeIcon({ type }: { type: NotificationType }) {
         <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="14">
           <circle cx="12" cy="12" r="10" />
           <polyline points="12 6 12 12 16 14" />
+        </svg>
+      )
+    case 'new_joinee':
+      return (
+        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="14">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <line x1="19" x2="19" y1="8" y2="14" />
+          <line x1="22" x2="16" y1="11" y2="11" />
         </svg>
       )
     case 'system':

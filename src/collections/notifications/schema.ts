@@ -82,6 +82,7 @@ export const notificationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> 
         { label: 'Project Updated', value: 'project_updated' },
         { label: 'Team Membership', value: 'team_membership' },
         { label: 'Team Updated', value: 'team_updated' },
+        { label: 'New Joinee', value: 'new_joinee' },
         { label: 'System Notice', value: 'system' },
       ],
       index: true,

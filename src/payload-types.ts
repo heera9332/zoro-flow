@@ -334,6 +334,13 @@ export interface User {
       inApp?: boolean | null;
       email?: boolean | null;
     };
+    /**
+     * In-app and email announcements when a new member joins the workspace
+     */
+    newJoinees?: {
+      inApp?: boolean | null;
+      email?: boolean | null;
+    };
   };
   approvals?: {
     /**
@@ -1031,6 +1038,7 @@ export interface Notification {
     | 'project_updated'
     | 'team_membership'
     | 'team_updated'
+    | 'new_joinee'
     | 'system';
   title: string;
   message?: string | null;
@@ -1607,6 +1615,12 @@ export interface UsersSelect<T extends boolean = true> {
     | T
     | {
         followingChanges?:
+          | T
+          | {
+              inApp?: T;
+              email?: T;
+            };
+        newJoinees?:
           | T
           | {
               inApp?: T;

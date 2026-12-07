@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import type { CollectionConfig, PayloadRequest, Where } from 'payload'
+import type { User } from '@/payload-types'
 import { getRelationId, hasPermission } from '@/access/rbac'
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -741,4 +742,76 @@ export async function dispatchUserTeamNotifications({
   if (notifications.length > 0) {
     await createBulkNotifications(req.payload, notifications, req)
   }
+}
+
+/**
+ * Sends in-app and email notifications to all existing active members when a new active user joins.
+ */
+export async function dispatchNewJoineeNotifications({
+  doc,
+  req,
+  operation,
+}: {
+  doc: Record<string, unknown> & {
+    id: string | number
+    displayName?: string | null
+    email?: string | null
+    status?: string | null
+  }
+  req: PayloadRequest
+  operation: 'create' | 'update'
+}): Promise<void> {
+  if (operation !== 'create') return
+  if (doc.status && doc.status !== 'active') return
+  if (req.context?.skipNewJoineeNotifications) return
+
+  const displayName = doc.displayName?.trim()
+  const email = doc.email?.trim()
+  const userLabel = displayName || email || `User #${doc.id}`
+  const title = `New joinee: ${userLabel}`
+  const message =
+    displayName && email
+      ? `${displayName} (${email}) has joined the workspace. Say hello and welcome them aboard!`
+      : `${userLabel} has joined the workspace. Say hello and welcome them aboard!`
+  const link = `/admin/collections/users/${doc.id}`
+
+  const existingUsers: User[] = []
+  let page = 1
+  let hasNextPage = true
+
+  while (hasNextPage) {
+    const batch = await req.payload.find({
+      collection: 'users',
+      where: {
+        and: [
+          { status: { equals: 'active' } },
+          { id: { not_equals: doc.id } },
+        ],
+      },
+      depth: 0,
+      limit: 200,
+      page,
+      sort: 'id',
+      overrideAccess: true,
+      req,
+    })
+
+    existingUsers.push(...batch.docs)
+    hasNextPage = Boolean(batch.hasNextPage)
+    page += 1
+  }
+
+  if (existingUsers.length === 0) return
+
+  const notifications: CreateNotificationOptions[] = existingUsers.map((recipient) => ({
+    recipientId: recipient.id,
+    recipientUser: recipient,
+    senderId: doc.id,
+    type: 'new_joinee',
+    title,
+    message,
+    link,
+  }))
+
+  await createBulkNotifications(req.payload, notifications, req)
 }

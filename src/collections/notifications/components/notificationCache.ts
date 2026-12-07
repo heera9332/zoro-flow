@@ -8,6 +8,7 @@ export type NotificationType =
   | 'project_updated'
   | 'team_membership'
   | 'team_updated'
+  | 'new_joinee'
   | 'system'
 
 export interface NotificationSender {

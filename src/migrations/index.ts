@@ -2,6 +2,7 @@ import * as migration_20261206_073546_initial_schema from './20261206_073546_ini
 import * as migration_20261206_092431_app_appearance from './20261206_092431_app_appearance';
 import * as migration_20261207_140250_tasks_reported_to from './20261207_140250_tasks_reported_to';
 import * as migration_20261207_141341_tasks_type from './20261207_141341_tasks_type';
+import * as migration_20261207_145418_notifications_new_joinee from './20261207_145418_notifications_new_joinee';
 
 export const migrations = [
   {
@@ -22,6 +23,11 @@ export const migrations = [
   {
     up: migration_20261207_141341_tasks_type.up,
     down: migration_20261207_141341_tasks_type.down,
-    name: '20261207_141341_tasks_type'
+    name: '20261207_141341_tasks_type',
+  },
+  {
+    up: migration_20261207_145418_notifications_new_joinee.up,
+    down: migration_20261207_145418_notifications_new_joinee.down,
+    name: '20261207_145418_notifications_new_joinee'
   },
 ];

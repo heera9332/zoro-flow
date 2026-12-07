@@ -16,6 +16,7 @@ const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   project_updated: 'Project Updated',
   team_membership: 'Team Membership',
   team_updated: 'Team Updated',
+  new_joinee: 'New Joinee',
   system: 'System Notice',
 }
 

@@ -140,6 +140,11 @@ export const NOTIFICATION_CATEGORIES = [
         label: "Changes to issues/projects I'm following",
         description: 'Progress and activity feeds for items on your watchlist',
       },
+      {
+        key: 'newJoinees',
+        label: 'New joinees',
+        description: 'In-app and email announcements when a new member joins the workspace',
+      },
     ],
   },
   {
@@ -318,6 +323,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES = {
   },
   activityAndUpdates: {
     followingChanges: { inApp: true, email: true },
+    newJoinees: { inApp: true, email: true },
   },
   approvals: {
     approvalRequests: { inApp: true, email: true },
