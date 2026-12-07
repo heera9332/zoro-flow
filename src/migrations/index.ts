@@ -1,5 +1,6 @@
 import * as migration_20261206_073546_initial_schema from './20261206_073546_initial_schema';
 import * as migration_20261206_092431_app_appearance from './20261206_092431_app_appearance';
+import * as migration_20261207_140250_tasks_reported_to from './20261207_140250_tasks_reported_to';
 
 export const migrations = [
   {
@@ -10,6 +11,11 @@ export const migrations = [
   {
     up: migration_20261206_092431_app_appearance.up,
     down: migration_20261206_092431_app_appearance.down,
-    name: '20261206_092431_app_appearance'
+    name: '20261206_092431_app_appearance',
+  },
+  {
+    up: migration_20261207_140250_tasks_reported_to.up,
+    down: migration_20261207_140250_tasks_reported_to.down,
+    name: '20261207_140250_tasks_reported_to'
   },
 ];

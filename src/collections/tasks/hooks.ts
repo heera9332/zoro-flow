@@ -120,6 +120,7 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
           priority: doc.priority,
           category: getRelationId(doc.category),
           assignee: getRelationId(doc.assignee),
+          reportedTo: getRelationId(doc.reportedTo),
           project: getRelationId(doc.project),
           team: getRelationId(doc.team),
           createdBy: getRelationId(doc.createdBy),

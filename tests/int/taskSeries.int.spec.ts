@@ -324,6 +324,7 @@ describe('TaskSeries & Recurring Tasks', () => {
           category: categoryId,
           team: teamAId,
           assignee: devUser.id,
+          reportedTo: adminUser.id,
           createdBy: pmUser.id,
           status: completedStatusId,
           priority: 'high',
@@ -354,6 +355,7 @@ describe('TaskSeries & Recurring Tasks', () => {
           project: projectId,
           team: teamAId,
           assignee: devUser.id,
+          reportedTo: adminUser.id,
           createdBy: pmUser.id,
           status: completedStatusId,
           priority: 'medium',
@@ -417,6 +419,7 @@ describe('TaskSeries & Recurring Tasks', () => {
       expect(getRelationId(generatedTask.category)).toBe(categoryId)
       expect(getRelationId(generatedTask.team)).toBe(teamAId)
       expect(getRelationId(generatedTask.assignee)).toBe(devUser.id)
+      expect(getRelationId(generatedTask.reportedTo)).toBe(adminUser.id)
       expect(getRelationId(generatedTask.createdBy)).toBe(pmUser.id)
       expect(generatedTask.priority).toBe('high')
       expect(generatedTask.estimatedHours).toBe(4)
@@ -446,6 +449,7 @@ describe('TaskSeries & Recurring Tasks', () => {
       const clonedSub = clonedSubtasks.docs[0]
       createdTaskIds.push(clonedSub.id)
       expect(clonedSub.title).toBe('Verify nightly backups')
+      expect(getRelationId(clonedSub.reportedTo)).toBe(adminUser.id)
       expect(getRelationId(clonedSub.status)).toBe(todoStatusId)
       expect(clonedSub.loggedHours).toBe(0)
       expect(clonedSub.timeEntries || []).toEqual([])

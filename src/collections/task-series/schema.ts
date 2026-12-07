@@ -190,6 +190,16 @@ export const taskSeriesSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
       },
     },
     {
+      name: 'reportedTo',
+      label: 'Reported To',
+      type: 'relationship',
+      relationTo: 'users',
+      index: true,
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
       name: 'createdBy',
       type: 'relationship',
       relationTo: 'users',

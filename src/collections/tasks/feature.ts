@@ -261,23 +261,43 @@ export async function dispatchTaskNotifications({
   if (
     operation === 'update' &&
     currentStatus?.slug === 'completed' &&
-    previousStatus?.slug !== 'completed' &&
-    creatorId
+    previousStatus?.slug !== 'completed'
   ) {
-    await createNotification(
-      req.payload,
-      {
-        recipientId: creatorId,
-        senderId: actorId,
-        type: 'task_completed',
-        title: `Task completed: "${doc.title}"`,
-        message: 'Task created by you was marked as completed.',
-        link: `/admin/collections/tasks/${doc.id}`,
-        taskId: doc.id,
-        projectId,
-      },
-      req
-    )
+    const reportedToId = getRelationId(doc.reportedTo)
+
+    if (creatorId) {
+      await createNotification(
+        req.payload,
+        {
+          recipientId: creatorId,
+          senderId: actorId,
+          type: 'task_completed',
+          title: `Task completed: "${doc.title}"`,
+          message: 'Task created by you was marked as completed.',
+          link: `/admin/collections/tasks/${doc.id}`,
+          taskId: doc.id,
+          projectId,
+        },
+        req
+      )
+    }
+
+    if (reportedToId && String(reportedToId) !== String(creatorId ?? '')) {
+      await createNotification(
+        req.payload,
+        {
+          recipientId: reportedToId,
+          senderId: actorId,
+          type: 'task_completed',
+          title: `Task completed: "${doc.title}"`,
+          message: 'A task reported to you was marked as completed.',
+          link: `/admin/collections/tasks/${doc.id}`,
+          taskId: doc.id,
+          projectId,
+        },
+        req
+      )
+    }
   }
 
   // c) User mentions in task description

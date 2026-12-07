@@ -779,6 +779,10 @@ export interface Task {
   status: number | TaskStatus;
   priority: 'low' | 'medium' | 'high' | 'urgent';
   assignee?: (number | null) | User;
+  /**
+   * User this task is reported to
+   */
+  reportedTo?: (number | null) | User;
   createdBy?: (number | null) | User;
   team?: (number | null) | Team;
   startDate?: string | null;
@@ -888,6 +892,7 @@ export interface TaskSeries {
    */
   team?: (number | null) | Team;
   assignee?: (number | null) | User;
+  reportedTo?: (number | null) | User;
   createdBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
@@ -1878,6 +1883,7 @@ export interface TasksSelect<T extends boolean = true> {
   status?: T;
   priority?: T;
   assignee?: T;
+  reportedTo?: T;
   createdBy?: T;
   team?: T;
   startDate?: T;
@@ -1931,6 +1937,7 @@ export interface TaskSeriesSelect<T extends boolean = true> {
   nextOccurrenceDate?: T;
   team?: T;
   assignee?: T;
+  reportedTo?: T;
   createdBy?: T;
   updatedAt?: T;
   createdAt?: T;

@@ -4,11 +4,11 @@ export const resourcePolicies = {
     team: 'team',
   },
   tasks: {
-    own: ['assignee', 'createdBy'],
+    own: ['assignee', 'createdBy', 'reportedTo'],
     team: 'team',
   },
   'task-series': {
-    own: ['createdBy', 'assignee'],
+    own: ['createdBy', 'assignee', 'reportedTo'],
     team: 'team',
   },
   leads: {

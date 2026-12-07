@@ -38,6 +38,9 @@ export const taskSeriesHooks: NonNullable<CollectionConfig['hooks']> = {
             if (!data.assignee && sourceTask.assignee) {
               data.assignee = getRelationId(sourceTask.assignee)
             }
+            if (!data.reportedTo && sourceTask.reportedTo) {
+              data.reportedTo = getRelationId(sourceTask.reportedTo)
+            }
             if (!data.createdBy && sourceTask.createdBy) {
               data.createdBy = getRelationId(sourceTask.createdBy)
             }

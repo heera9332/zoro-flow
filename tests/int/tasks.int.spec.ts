@@ -545,4 +545,160 @@ describe('Tasks Collection & Authorization', () => {
       overrideAccess: true,
     })
   })
+
+  it('supports reportedTo field for own-scope access, completion notifications, and audit logging', async () => {
+    const reportedTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Task Reported To Dev',
+        slug: `reported-to-dev-${Date.now()}`,
+        status: seededData.taskStatuses['in-progress'] as number,
+        priority: 'high',
+        assignee: pmUser.id,
+        reportedTo: devUser.id,
+        createdBy: pmUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    const unrelatedTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Unrelated PM Task',
+        slug: `unrelated-pm-${Date.now()}`,
+        status: seededData.taskStatuses['todo'] as number,
+        priority: 'low',
+        assignee: pmUser.id,
+        reportedTo: adminUser.id,
+        createdBy: pmUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    const sameCreatorAndReportedTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Same Creator And ReportedTo Task',
+        slug: `same-creator-reported-${Date.now()}`,
+        status: seededData.taskStatuses['in-progress'] as number,
+        priority: 'medium',
+        assignee: devUser.id,
+        reportedTo: pmUser.id,
+        createdBy: pmUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    try {
+      const reportedToId =
+        typeof reportedTask.reportedTo === 'object'
+          ? reportedTask.reportedTo?.id
+          : reportedTask.reportedTo
+      expect(reportedToId).toBe(devUser.id)
+
+      // Dev has 'own' scope for tasks.view and tasks.update: can read & update when reportedTo === devUser.id
+      const devVisible = await payload.find({
+        collection: 'tasks',
+        where: {
+          id: { in: [reportedTask.id, unrelatedTask.id] },
+        },
+        user: devUser,
+        overrideAccess: false,
+      })
+      expect(devVisible.docs.map((d) => d.id)).toEqual([reportedTask.id])
+
+      // Dev cannot read or update unrelatedTask where Dev is not assignee, createdBy, or reportedTo
+      await expect(
+        payload.findByID({
+          collection: 'tasks',
+          id: unrelatedTask.id,
+          user: devUser,
+          overrideAccess: false,
+        })
+      ).rejects.toThrow()
+
+      // PM marks reportedTask completed -> both PM (creator, suppressed if actor) and devUser (reportedTo)
+      const completedReportedTask = await payload.update({
+        collection: 'tasks',
+        id: reportedTask.id,
+        data: {
+          status: seededData.taskStatuses['completed'] as number,
+        },
+        user: pmUser,
+        overrideAccess: false,
+      })
+      expect(completedReportedTask.completedAt).toBeDefined()
+
+      const devCompletionNotifications = await payload.find({
+        collection: 'notifications',
+        where: {
+          and: [
+            { recipient: { equals: devUser.id } },
+            { task: { equals: reportedTask.id } },
+            { type: { equals: 'task_completed' } },
+          ],
+        },
+        overrideAccess: true,
+      })
+      expect(devCompletionNotifications.totalDocs).toBe(1)
+
+      // Dev marks sameCreatorAndReportedTask completed -> PM is both createdBy & reportedTo, should receive only 1 notification
+      await payload.update({
+        collection: 'tasks',
+        id: sameCreatorAndReportedTask.id,
+        data: {
+          status: seededData.taskStatuses['completed'] as number,
+        },
+        user: devUser,
+        overrideAccess: false,
+      })
+
+      const pmCompletionNotifications = await payload.find({
+        collection: 'notifications',
+        where: {
+          and: [
+            { recipient: { equals: pmUser.id } },
+            { task: { equals: sameCreatorAndReportedTask.id } },
+            { type: { equals: 'task_completed' } },
+          ],
+        },
+        overrideAccess: true,
+      })
+      expect(pmCompletionNotifications.totalDocs).toBe(1)
+
+      // Audit log includes reportedTo
+      await processAuditJobs(payload)
+      const auditLogs = await payload.find({
+        collection: 'audit-logs',
+        where: {
+          and: [
+            { module: { equals: 'tasks' } },
+            { resourceId: { equals: String(reportedTask.id) } },
+            { action: { equals: 'tasks.create' } },
+          ],
+        },
+        overrideAccess: true,
+      })
+      expect(auditLogs.totalDocs).toBe(1)
+      expect((auditLogs.docs[0].details as Record<string, unknown>)?.reportedTo).toBe(devUser.id)
+    } finally {
+      await payload.delete({
+        collection: 'notifications',
+        where: {
+          task: { in: [reportedTask.id, sameCreatorAndReportedTask.id] },
+        },
+        overrideAccess: true,
+      })
+      await payload.delete({
+        collection: 'tasks',
+        where: {
+          id: { in: [reportedTask.id, unrelatedTask.id, sameCreatorAndReportedTask.id] },
+        },
+        overrideAccess: true,
+      })
+    }
+  })
 })

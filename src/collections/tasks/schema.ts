@@ -7,7 +7,7 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
   admin: {
     useAsTitle: 'title',
     group: 'Workspace',
-    defaultColumns: ['title', 'status', 'priority', 'assignee', 'project', 'category', 'dueDate'],
+    defaultColumns: ['title', 'status', 'priority', 'assignee', 'reportedTo', 'project', 'category', 'dueDate'],
     components: {
       views: {
         list: {
@@ -116,6 +116,17 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
       index: true,
       admin: {
         position: 'sidebar',
+      },
+    },
+    {
+      name: 'reportedTo',
+      label: 'Reported To',
+      type: 'relationship',
+      relationTo: 'users',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'User this task is reported to',
       },
     },
     {

@@ -585,6 +585,7 @@ export async function createTaskSeriesFromTask({
 
   const teamId = getRelationId(sourceTask.team)
   const assigneeId = getRelationId(sourceTask.assignee)
+  const reportedToId = getRelationId(sourceTask.reportedTo)
   const createdById = getRelationId(sourceTask.createdBy) ?? req.user.id
 
   const shouldCommit = await initTransaction(req)
@@ -612,6 +613,7 @@ export async function createTaskSeriesFromTask({
         nextOccurrenceDate,
         team: teamId !== undefined ? Number(teamId) : undefined,
         assignee: assigneeId !== undefined ? Number(assigneeId) : undefined,
+        reportedTo: reportedToId !== undefined ? Number(reportedToId) : undefined,
         createdBy: Number(createdById),
       },
       context: {
@@ -815,6 +817,7 @@ export async function generateOccurrenceForSeries({
         status: initialStatusId,
         priority: sourceTask.priority,
         assignee: getRelationId(sourceTask.assignee) ? Number(getRelationId(sourceTask.assignee)) : undefined,
+        reportedTo: getRelationId(sourceTask.reportedTo) ? Number(getRelationId(sourceTask.reportedTo)) : undefined,
         createdBy: getRelationId(sourceTask.createdBy) ? Number(getRelationId(sourceTask.createdBy)) : undefined,
         team: getRelationId(sourceTask.team) ? Number(getRelationId(sourceTask.team)) : undefined,
         startDate: resolvedStart,
@@ -870,6 +873,7 @@ export async function generateOccurrenceForSeries({
           status: initialStatusId,
           priority: sub.priority,
           assignee: getRelationId(sub.assignee) ? Number(getRelationId(sub.assignee)) : undefined,
+          reportedTo: getRelationId(sub.reportedTo) ? Number(getRelationId(sub.reportedTo)) : undefined,
           createdBy: getRelationId(sub.createdBy) ? Number(getRelationId(sub.createdBy)) : undefined,
           team: getRelationId(sub.team) ? Number(getRelationId(sub.team)) : undefined,
           startDate: resolvedStart,
