@@ -25,7 +25,9 @@ import { cn } from '@/lib/utils'
 
 interface QuickRichTextInputProps {
   ariaLabel?: string
+  className?: string
   disabled?: boolean
+  initialValue?: Record<string, unknown> | null
   onChange: (value: Record<string, unknown> | null) => void
   placeholder?: string
 }
@@ -105,7 +107,9 @@ function QuickToolbarPlugin({ disabled }: { disabled?: boolean }) {
 
 export function QuickRichTextInput({
   ariaLabel = 'Task description',
+  className,
   disabled = false,
+  initialValue = null,
   onChange,
   placeholder = 'Description (supports formatting and @mentions)...',
 }: QuickRichTextInputProps): React.ReactElement {
@@ -113,6 +117,7 @@ export function QuickRichTextInput({
     () => ({
       namespace: 'TaskQuickAddRichText',
       nodes: [MentionNode],
+      editorState: initialValue ? JSON.stringify(initialValue) : undefined,
       theme: {
         paragraph: 'm-0',
         text: {
@@ -126,7 +131,7 @@ export function QuickRichTextInput({
         console.error('QuickRichTextInput Lexical error:', err)
       },
     }),
-    []
+    [initialValue]
   )
 
   const handleEditorChange = useCallback(
@@ -145,7 +150,8 @@ export function QuickRichTextInput({
     <div
       className={cn(
         'box-border flex flex-col rounded-md border border-solid border-input bg-background shadow-xs transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring',
-        disabled && 'pointer-events-none opacity-60'
+        disabled && 'pointer-events-none opacity-60',
+        className
       )}
     >
       <LexicalComposer initialConfig={initialConfig}>

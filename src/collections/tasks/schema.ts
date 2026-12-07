@@ -336,6 +336,15 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
       },
     },
     {
+      name: 'commentsThread',
+      type: 'ui',
+      admin: {
+        components: {
+          Field: '@/collections/tasks/components/TaskCommentsSection#TaskCommentsSection',
+        },
+      },
+    },
+    {
       name: 'timeEntries',
       type: 'array',
       admin: {

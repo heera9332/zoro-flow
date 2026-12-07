@@ -19,6 +19,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { HeadingFeatureClient as HeadingFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ParagraphFeatureClient as ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { TaskRecurrenceField as TaskRecurrenceField_468f8cf89d38f9370a552ae4a63fb23e } from '@/collections/tasks/components/TaskRecurrenceField'
+import { TaskCommentsSection as TaskCommentsSection_0ca2bd10af7ba11fc7acda90a288253b } from '@/collections/tasks/components/TaskCommentsSection'
 import { TasksListView as TasksListView_6ef95ff9f5cb656904bcaa7deb19ed04 } from '@/collections/tasks/components/TasksListView'
 import { TaskSeriesActions as TaskSeriesActions_74759d9a3c45948ed3e4e1f30aa37526 } from '@/collections/task-series/components/TaskSeriesActions'
 import { NotesListView as NotesListView_6d76623fd8b714f91768fc49c655a121 } from '@/collections/notes/components/NotesListView'
@@ -54,6 +55,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#HeadingFeatureClient": HeadingFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ParagraphFeatureClient": ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/collections/tasks/components/TaskRecurrenceField#TaskRecurrenceField": TaskRecurrenceField_468f8cf89d38f9370a552ae4a63fb23e,
+  "@/collections/tasks/components/TaskCommentsSection#TaskCommentsSection": TaskCommentsSection_0ca2bd10af7ba11fc7acda90a288253b,
   "@/collections/tasks/components/TasksListView#TasksListView": TasksListView_6ef95ff9f5cb656904bcaa7deb19ed04,
   "@/collections/task-series/components/TaskSeriesActions#TaskSeriesActions": TaskSeriesActions_74759d9a3c45948ed3e4e1f30aa37526,
   "@/collections/notes/components/NotesListView#NotesListView": NotesListView_6d76623fd8b714f91768fc49c655a121,
