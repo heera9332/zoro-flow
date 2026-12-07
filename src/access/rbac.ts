@@ -9,6 +9,14 @@ export const scopeRank: Record<DataScope, number> = {
   all: 3,
 }
 
+const RBAC_CACHE_KEY = '__zoroFlowRbacCache'
+
+interface UserRbacSnapshot {
+  isActive: boolean
+  teamIds: Array<string | number>
+  permissions: Map<string, DataScope>
+}
+
 export function getRelationId(value: unknown): string | number | undefined {
   if (value && typeof value === 'object' && 'id' in value) {
     return (value as { id: string | number }).id
@@ -19,13 +27,10 @@ export function getRelationId(value: unknown): string | number | undefined {
   return undefined
 }
 
-export async function resolvePermission(
-  req: PayloadRequest,
-  permissionSlug: string,
-): Promise<DataScope | null> {
-  if (!req.user?.id) return null
+async function loadUserRbacSnapshot(req: PayloadRequest): Promise<UserRbacSnapshot | null> {
+  if (!req.user?.id || !req.payload) return null
 
-  // 1. Fetch user (ensure active status)
+  // 1. Fetch user (ensure active status and extract teams/roles)
   const user = await req.payload.findByID({
     collection: 'users',
     id: req.user.id,
@@ -33,14 +38,34 @@ export async function resolvePermission(
     overrideAccess: true,
   })
 
-  if (!user || user.status !== 'active') return null
+  if (!user) return null
+
+  const teamIds = (user.teams || [])
+    .map(getRelationId)
+    .filter((id): id is string | number => id !== undefined && id !== null)
+
+  const permissions = new Map<string, DataScope>()
+
+  if (user.status !== 'active') {
+    return {
+      isActive: false,
+      teamIds,
+      permissions,
+    }
+  }
 
   // 2. Extract assigned role IDs
   const assignedRoleIds = (user.roles || [])
     .map(getRelationId)
     .filter((id): id is string | number => id !== undefined && id !== null)
 
-  if (!assignedRoleIds.length) return null
+  if (!assignedRoleIds.length) {
+    return {
+      isActive: true,
+      teamIds,
+      permissions,
+    }
+  }
 
   // 3. Filter only active roles
   const activeRoles = await req.payload.find({
@@ -65,9 +90,15 @@ export async function resolvePermission(
   })
 
   const activeRoleIds = activeRoles.docs.map((r) => r.id)
-  if (!activeRoleIds.length) return null
+  if (!activeRoleIds.length) {
+    return {
+      isActive: true,
+      teamIds,
+      permissions,
+    }
+  }
 
-  // 4. Fetch role-permissions assignments for active roles
+  // 4. Fetch all role-permissions assignments for active roles in one query
   const assignments = await req.payload.find({
     collection: 'role-permissions',
     where: {
@@ -80,8 +111,6 @@ export async function resolvePermission(
     overrideAccess: true,
   })
 
-  let effectiveScope: DataScope | null = null
-
   for (const assignment of assignments.docs) {
     const scope = assignment.scope as DataScope
     if (!scopeRank[scope]) continue
@@ -92,28 +121,68 @@ export async function resolvePermission(
 
     for (const p of permList) {
       const permObj = typeof p === 'object' && p !== null ? (p as { slug?: string }) : undefined
-      if (permObj?.slug === permissionSlug) {
-        if (!effectiveScope || scopeRank[scope] > scopeRank[effectiveScope]) {
-          effectiveScope = scope
-        }
+      const slug = permObj?.slug
+      if (!slug) continue
+      const existing = permissions.get(slug)
+      if (!existing || scopeRank[scope] > scopeRank[existing]) {
+        permissions.set(slug, scope)
       }
     }
   }
 
-  return effectiveScope
+  return {
+    isActive: true,
+    teamIds,
+    permissions,
+  }
+}
+
+async function getUserRbacSnapshot(req: PayloadRequest): Promise<UserRbacSnapshot | null> {
+  if (!req.user?.id || !req.payload) return null
+
+  const context = req.context
+  if (!context || typeof context !== 'object') {
+    return loadUserRbacSnapshot(req)
+  }
+
+  const cacheKey = String(req.user.id)
+  let cacheMap = (context as Record<string, unknown>)[RBAC_CACHE_KEY] as
+    | Map<string, Promise<UserRbacSnapshot | null>>
+    | undefined
+
+  if (!(cacheMap instanceof Map)) {
+    cacheMap = new Map()
+    ;(context as Record<string, unknown>)[RBAC_CACHE_KEY] = cacheMap
+  }
+
+  const cached = cacheMap.get(cacheKey)
+  if (cached) {
+    return cached
+  }
+
+  const pending = loadUserRbacSnapshot(req).catch((err) => {
+    cacheMap?.delete(cacheKey)
+    throw err
+  })
+  cacheMap.set(cacheKey, pending)
+  return pending
+}
+
+export async function resolvePermission(
+  req: PayloadRequest,
+  permissionSlug: string,
+): Promise<DataScope | null> {
+  const snapshot = await getUserRbacSnapshot(req)
+  if (!snapshot || !snapshot.isActive) return null
+  return snapshot.permissions.get(permissionSlug) ?? null
 }
 
 export async function isActiveUser(req: PayloadRequest): Promise<boolean> {
   if (!req.user?.id || !req.payload) return false
 
   try {
-    const user = await req.payload.findByID({
-      collection: 'users',
-      id: req.user.id,
-      depth: 0,
-      overrideAccess: true,
-    })
-    return Boolean(user && user.status === 'active')
+    const snapshot = await getUserRbacSnapshot(req)
+    return Boolean(snapshot?.isActive)
   } catch {
     return false
   }
@@ -143,14 +212,8 @@ export async function getScopeFilter(
   if (scope === 'all') return true
   if (!req.user?.id) return { id: { equals: -1 } }
 
-  const user = await req.payload.findByID({
-    collection: 'users',
-    id: req.user.id,
-    depth: 0,
-    overrideAccess: true,
-  })
-
-  if (!user) return { id: { equals: -1 } }
+  const snapshot = await getUserRbacSnapshot(req)
+  if (!snapshot) return { id: { equals: -1 } }
 
   const policy = resourcePolicies[collection]
   if (!policy) return { id: { equals: -1 } }
@@ -170,14 +233,10 @@ export async function getScopeFilter(
 
   // Add team conditions if scope is team
   if (scope === 'team') {
-    const teamIds = (user.teams || [])
-      .map(getRelationId)
-      .filter((id): id is string | number => id !== undefined && id !== null)
-
-    if (teamIds.length) {
+    if (snapshot.teamIds.length) {
       conditions.push({
         [policy.team]: {
-          in: teamIds,
+          in: snapshot.teamIds,
         },
       })
     }

@@ -2,11 +2,7 @@ import type { CollectionConfig, Field } from 'payload'
 import { accessFor, hasPermission, isActiveUser } from '@/access/rbac'
 import { NOTIFICATION_CATEGORIES } from '@/constants/notificationPreferences'
 
-const createPreferenceItem = (
-  name: string,
-  label: string,
-  description?: string
-): Field => ({
+const createPreferenceItem = (name: string, label: string, description?: string): Field => ({
   type: 'group',
   name,
   label,
@@ -42,7 +38,7 @@ const createCategoryCollapsible = (
   name: string,
   label: string,
   description: string,
-  items: Array<{ key: string; label: string; description: string }>
+  items: Array<{ key: string; label: string; description: string }>,
 ): Field => ({
   type: 'collapsible',
   label,
@@ -55,20 +51,13 @@ const createCategoryCollapsible = (
       type: 'group',
       name,
       label: false,
-      fields: items.map((item) =>
-        createPreferenceItem(item.key, item.label, item.description)
-      ),
+      fields: items.map((item) => createPreferenceItem(item.key, item.label, item.description)),
     },
   ],
 })
 
 const notificationPreferenceFields: Field[] = NOTIFICATION_CATEGORIES.map((category) =>
-  createCategoryCollapsible(
-    category.key,
-    category.label,
-    category.description,
-    category.items
-  )
+  createCategoryCollapsible(category.key, category.label, category.description, category.items),
 )
 
 export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
@@ -82,6 +71,9 @@ export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
     admin: ({ req }) => isActiveUser(req),
     read: accessFor('employees.view', 'employees', true),
     create: async ({ req }) => {
+      if (req.user?.id) {
+        return hasPermission(req, 'employees.create')
+      }
       const count = await req.payload.count({
         collection: 'users',
         overrideAccess: true,
@@ -190,7 +182,8 @@ export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
               type: 'ui',
               admin: {
                 components: {
-                  Field: '@/collections/users/components/GoogleAccountSettings#GoogleAccountSettings',
+                  Field:
+                    '@/collections/users/components/GoogleAccountSettings#GoogleAccountSettings',
                 },
               },
             },
@@ -204,7 +197,11 @@ export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
                 read: async ({ req, doc, id }) => {
                   if (!req.user?.id) return false
                   const targetId = doc?.id ?? id
-                  if (targetId !== undefined && targetId !== null && String(targetId) === String(req.user.id)) {
+                  if (
+                    targetId !== undefined &&
+                    targetId !== null &&
+                    String(targetId) === String(req.user.id)
+                  ) {
                     return true
                   }
                   return hasPermission(req, 'employees.view')

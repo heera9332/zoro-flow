@@ -1,5 +1,5 @@
-import type { Payload, PayloadRequest, SanitizedPermissions, TypedUser } from 'payload'
-import { resolvePermission } from '@/access/rbac'
+import { createLocalReq, type Payload, type PayloadRequest, type SanitizedPermissions, type TypedUser } from 'payload'
+import { isActiveUser, resolvePermission } from '@/access/rbac'
 import { DEFAULT_TASK_COLUMNS } from '@/collections/tasks/constants'
 import type { Project, Task, TaskStatus, Team } from '@/payload-types'
 
@@ -89,31 +89,30 @@ function getStartOfTodayIso(): string {
 
 async function canReadCollection({
   collection,
-  payload,
-  permissionSlug,
   permissions,
-  user,
+  permissionSlug,
+  req,
 }: {
   collection: 'tasks' | 'projects' | 'teams'
-  payload: Payload
-  permissionSlug: string
   permissions?: SanitizedPermissions
-  user: TypedUser
+  permissionSlug: string
+  req: PayloadRequest
 }): Promise<boolean> {
   if (permissions?.collections) {
     return Boolean(permissions.collections[collection]?.read)
   }
 
-  const req = { payload, user } as unknown as PayloadRequest
   const scope = await resolvePermission(req, permissionSlug)
   return scope !== null
 }
 
 async function loadTasksSummary({
   payload,
+  req,
   user,
 }: {
   payload: Payload
+  req: PayloadRequest
   user: TypedUser
 }): Promise<TasksSummaryData> {
   const todayIso = getStartOfTodayIso()
@@ -121,6 +120,7 @@ async function loadTasksSummary({
 
   const statusesRes = await payload.find({
     collection: 'task-statuses',
+    req,
     user,
     overrideAccess: false,
     depth: 0,
@@ -144,14 +144,16 @@ async function loadTasksSummary({
 
   const completedStatusId = statusDocs.find((d) => d.slug === 'completed')?.id
 
-  const [totalRes, myOpenRes, overdueRes, recentRes] = await Promise.all([
+  const [totalRes, myOpenRes, overdueRes, recentRes, perStatusCounts] = await Promise.all([
     payload.count({
       collection: 'tasks',
+      req,
       user,
       overrideAccess: false,
     }),
     payload.count({
       collection: 'tasks',
+      req,
       user,
       overrideAccess: false,
       where: completedStatusId
@@ -165,6 +167,7 @@ async function loadTasksSummary({
     }),
     payload.count({
       collection: 'tasks',
+      req,
       user,
       overrideAccess: false,
       where: completedStatusId
@@ -178,37 +181,38 @@ async function loadTasksSummary({
     }),
     payload.find({
       collection: 'tasks',
+      req,
       user,
       overrideAccess: false,
       depth: 1,
       limit: 5,
       sort: '-updatedAt',
     }),
-  ])
-
-  const perStatusCounts = await Promise.all(
-    statusDocs.map(async (s) => {
-      if (!s.id) {
-        return { slug: s.slug, label: s.label, color: s.color, count: 0 }
-      }
-      const res = await payload.count({
-        collection: 'tasks',
-        user,
-        overrideAccess: false,
-        where: {
-          status: {
-            equals: s.id,
+    Promise.all(
+      statusDocs.map(async (s) => {
+        if (!s.id) {
+          return { slug: s.slug, label: s.label, color: s.color, count: 0 }
+        }
+        const res = await payload.count({
+          collection: 'tasks',
+          req,
+          user,
+          overrideAccess: false,
+          where: {
+            status: {
+              equals: s.id,
+            },
           },
-        },
+        })
+        return {
+          slug: s.slug,
+          label: s.label,
+          color: s.color,
+          count: res.totalDocs,
+        }
       })
-      return {
-        slug: s.slug,
-        label: s.label,
-        color: s.color,
-        count: res.totalDocs,
-      }
-    })
-  )
+    ),
+  ])
 
   const completedCount =
     perStatusCounts.find((s) => s.slug === 'completed')?.count ?? 0
@@ -248,19 +252,23 @@ async function loadTasksSummary({
 
 async function loadProjectsSummary({
   payload,
+  req,
   user,
 }: {
   payload: Payload
+  req: PayloadRequest
   user: TypedUser
 }): Promise<ProjectsSummaryData> {
   const [totalRes, activeRes, completedRes, planningRes, onHoldRes, recentRes] = await Promise.all([
     payload.count({
       collection: 'projects',
+      req,
       user,
       overrideAccess: false,
     }),
     payload.count({
       collection: 'projects',
+      req,
       user,
       overrideAccess: false,
       where: {
@@ -271,6 +279,7 @@ async function loadProjectsSummary({
     }),
     payload.count({
       collection: 'projects',
+      req,
       user,
       overrideAccess: false,
       where: {
@@ -281,6 +290,7 @@ async function loadProjectsSummary({
     }),
     payload.count({
       collection: 'projects',
+      req,
       user,
       overrideAccess: false,
       where: {
@@ -291,6 +301,7 @@ async function loadProjectsSummary({
     }),
     payload.count({
       collection: 'projects',
+      req,
       user,
       overrideAccess: false,
       where: {
@@ -301,6 +312,7 @@ async function loadProjectsSummary({
     }),
     payload.find({
       collection: 'projects',
+      req,
       user,
       overrideAccess: false,
       depth: 1,
@@ -329,19 +341,23 @@ async function loadProjectsSummary({
 
 async function loadTeamsSummary({
   payload,
+  req,
   user,
 }: {
   payload: Payload
+  req: PayloadRequest
   user: TypedUser
 }): Promise<TeamsSummaryData> {
   const [totalRes, activeRes, inactiveRes, listRes] = await Promise.all([
     payload.count({
       collection: 'teams',
+      req,
       user,
       overrideAccess: false,
     }),
     payload.count({
       collection: 'teams',
+      req,
       user,
       overrideAccess: false,
       where: {
@@ -352,6 +368,7 @@ async function loadTeamsSummary({
     }),
     payload.count({
       collection: 'teams',
+      req,
       user,
       overrideAccess: false,
       where: {
@@ -362,6 +379,7 @@ async function loadTeamsSummary({
     }),
     payload.find({
       collection: 'teams',
+      req,
       user,
       overrideAccess: false,
       depth: 1,
@@ -405,34 +423,35 @@ export async function getDashboardSummary({
     }
   }
 
+  // Share one request context across all summary queries so RBAC resolution runs once.
+  const sharedReq = await createLocalReq({ user }, payload)
+  await isActiveUser(sharedReq)
+
   const [canTasks, canProjects, canTeams] = await Promise.all([
     canReadCollection({
       collection: 'tasks',
-      payload,
-      permissionSlug: 'tasks.view',
       permissions,
-      user,
+      permissionSlug: 'tasks.view',
+      req: sharedReq,
     }),
     canReadCollection({
       collection: 'projects',
-      payload,
-      permissionSlug: 'projects.view',
       permissions,
-      user,
+      permissionSlug: 'projects.view',
+      req: sharedReq,
     }),
     canReadCollection({
       collection: 'teams',
-      payload,
-      permissionSlug: 'teams.view',
       permissions,
-      user,
+      permissionSlug: 'teams.view',
+      req: sharedReq,
     }),
   ])
 
   const [tasks, projects, teams] = await Promise.all([
-    canTasks ? loadTasksSummary({ payload, user }) : Promise.resolve(null),
-    canProjects ? loadProjectsSummary({ payload, user }) : Promise.resolve(null),
-    canTeams ? loadTeamsSummary({ payload, user }) : Promise.resolve(null),
+    canTasks ? loadTasksSummary({ payload, req: sharedReq, user }) : Promise.resolve(null),
+    canProjects ? loadProjectsSummary({ payload, req: sharedReq, user }) : Promise.resolve(null),
+    canTeams ? loadTeamsSummary({ payload, req: sharedReq, user }) : Promise.resolve(null),
   ])
 
   return {
