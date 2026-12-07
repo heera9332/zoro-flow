@@ -777,6 +777,7 @@ export interface Task {
    */
   category?: (number | null) | Category;
   status: number | TaskStatus;
+  type?: ('task' | 'bug' | 'feature') | null;
   priority: 'low' | 'medium' | 'high' | 'urgent';
   assignee?: (number | null) | User;
   /**
@@ -1881,6 +1882,7 @@ export interface TasksSelect<T extends boolean = true> {
   parentTask?: T;
   category?: T;
   status?: T;
+  type?: T;
   priority?: T;
   assignee?: T;
   reportedTo?: T;

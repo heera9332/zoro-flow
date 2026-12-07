@@ -13,6 +13,7 @@ import {
   applyKanbanPreferences,
   slugifyColumnStatus,
 } from '../constants'
+import { QuickRichTextInput } from './QuickRichTextInput'
 import './TaskKanbanBoard.scss'
 
 const TASK_CARD_TYPE = 'TASK_CARD'
@@ -22,6 +23,13 @@ const COLUMN_LIMIT_OPTIONS = [10, 20, 50, 0] as const
 const KANBAN_PREFERENCES_KEY = 'tasks-kanban-columns'
 
 type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
+type TaskType = 'task' | 'bug' | 'feature'
+
+interface AssignableUserOption {
+  id: string | number
+  displayName?: string | null
+  email: string
+}
 
 interface PopulatedRef {
   id: string | number
@@ -35,6 +43,7 @@ interface TaskRecord {
   id: string | number
   title: string
   slug: string
+  type?: TaskType | null
   status: TaskStatusDoc | string | number
   priority: TaskPriority
   order?: number | null
@@ -76,8 +85,8 @@ interface TaskKanbanBoardProps {
 }
 
 interface InlineTaskDraft {
-  dueDate: string
-  priority: TaskPriority
+  assignee: string
+  description: Record<string, unknown> | null
   title: string
 }
 
@@ -261,6 +270,11 @@ function KanbanCard({
       <div className="task-kanban-card__top">
         <div className="task-kanban-card__badges">
           <span
+            className={`task-kanban-card__type task-kanban-card__type--${task.type || 'task'}`}
+          >
+            {task.type || 'task'}
+          </span>
+          <span
             className={`task-kanban-card__priority task-kanban-card__priority--${task.priority || 'medium'}`}
           >
             {task.priority || 'medium'}
@@ -309,21 +323,25 @@ function KanbanCard({
 }
 
 function InlineTaskComposer({
+  assignableUsers,
   columnLabel,
+  defaultAssigneeId,
   isSubmitting,
   onCancel,
   onSubmit,
   submitError,
 }: {
+  assignableUsers: AssignableUserOption[]
   columnLabel: string
+  defaultAssigneeId: string
   isSubmitting: boolean
   onCancel: () => void
   onSubmit: (draft: InlineTaskDraft) => Promise<void>
   submitError: string | null
 }) {
   const [title, setTitle] = useState('')
-  const [priority, setPriority] = useState<TaskPriority>('medium')
-  const [dueDate, setDueDate] = useState('')
+  const [description, setDescription] = useState<Record<string, unknown> | null>(null)
+  const [assignee, setAssignee] = useState<string>(defaultAssigneeId)
   const [localError, setLocalError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -334,7 +352,7 @@ function InlineTaskComposer({
       return
     }
     setLocalError(null)
-    await onSubmit({ title: trimmed, priority, dueDate })
+    await onSubmit({ title: trimmed, description, assignee })
   }
 
   const displayedError = localError || submitError
@@ -362,29 +380,29 @@ function InlineTaskComposer({
         value={title}
       />
 
-      <div className="task-kanban-inline-form__row">
-        <select
-          aria-label="Task priority"
-          className="task-kanban-inline-form__select"
-          disabled={isSubmitting}
-          onChange={(e) => setPriority(e.target.value as TaskPriority)}
-          value={priority}
-        >
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-          <option value="urgent">Urgent</option>
-        </select>
+      <QuickRichTextInput
+        ariaLabel={`New task description in ${columnLabel}`}
+        disabled={isSubmitting}
+        onChange={setDescription}
+      />
 
-        <input
-          aria-label="Due date and time"
-          className="task-kanban-inline-form__date"
-          disabled={isSubmitting}
-          onChange={(e) => setDueDate(e.target.value)}
-          type="datetime-local"
-          value={dueDate}
-        />
-      </div>
+      <select
+        aria-label="Assign task to"
+        className="task-kanban-inline-form__select"
+        disabled={isSubmitting}
+        onChange={(e) => setAssignee(e.target.value)}
+        value={assignee}
+      >
+        <option value="">Unassigned</option>
+        {assignableUsers.map((u) => {
+          const label = u.displayName ? `${u.displayName} (${u.email})` : u.email
+          return (
+            <option key={String(u.id)} value={String(u.id)}>
+              {label}
+            </option>
+          )
+        })}
+      </select>
 
       {displayedError && (
         <div className="task-kanban-inline-form__error" role="alert">
@@ -415,10 +433,12 @@ function InlineTaskComposer({
 
 function KanbanColumn({
   adminRoute,
+  assignableUsers,
   canEdit,
   canReorderColumns,
   column,
   creatingError,
+  defaultAssigneeId,
   hasCreatePermission,
   isAdding,
   isSubmittingCreate,
@@ -435,10 +455,12 @@ function KanbanColumn({
   visibleLimit,
 }: {
   adminRoute: string
+  assignableUsers: AssignableUserOption[]
   canEdit: boolean
   canReorderColumns: boolean
   column: KanbanColumnConfig
   creatingError: string | null
+  defaultAssigneeId: string
   hasCreatePermission: boolean
   isAdding: boolean
   isSubmittingCreate: boolean
@@ -594,7 +616,9 @@ function KanbanColumn({
         <div className="task-kanban-column__footer">
           {isAdding ? (
             <InlineTaskComposer
+              assignableUsers={assignableUsers}
               columnLabel={column.label}
+              defaultAssigneeId={defaultAssigneeId}
               isSubmitting={isSubmittingCreate}
               onCancel={onCancelCreate}
               onSubmit={(draft) => onCreateTask(column.value, draft)}
@@ -743,12 +767,52 @@ export function TaskKanbanBoard({
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState<boolean>(false)
   const [popoverColumnName, setPopoverColumnName] = useState<string>('')
   const [popoverColumnError, setPopoverColumnError] = useState<string | null>(null)
+  const [assignableUsers, setAssignableUsers] = useState<AssignableUserOption[]>([])
 
   const columnsMenuRef = useRef<HTMLDivElement | null>(null)
 
   const queryWhere = query?.where
   const userId = user?.id
+  const userEmail = user?.email
+  const userDisplayName =
+    typeof (user as { displayName?: unknown } | null)?.displayName === 'string'
+      ? (user as { displayName?: string }).displayName
+      : null
   const searchQuery = typeof query?.search === 'string' ? query.search.trim() : ''
+
+  useEffect(() => {
+    if (!hasCreatePermission || !userId) return
+    let cancelled = false
+
+    const fallbackUsers: AssignableUserOption[] = userEmail
+      ? [{ id: userId, displayName: userDisplayName, email: userEmail }]
+      : []
+
+    fetch(`${apiRoute}/users/mention-search`, { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { docs?: AssignableUserOption[]; users?: AssignableUserOption[] } | null) => {
+        if (cancelled) return
+        const list = Array.isArray(data?.docs)
+          ? data.docs
+          : Array.isArray(data?.users)
+            ? data.users
+            : []
+        if (list.length > 0) {
+          setAssignableUsers(list)
+        } else if (fallbackUsers.length > 0) {
+          setAssignableUsers(fallbackUsers)
+        }
+      })
+      .catch(() => {
+        if (!cancelled && fallbackUsers.length > 0) {
+          setAssignableUsers(fallbackUsers)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [apiRoute, hasCreatePermission, userDisplayName, userEmail, userId])
 
   useEffect(() => {
     if (!isColumnsMenuOpen) return
@@ -1321,17 +1385,21 @@ export function TaskKanbanBoard({
         title: draft.title,
         slug: buildUniqueTaskSlug(draft.title, tasks),
         status: targetColumn?.id ?? status,
-        priority: draft.priority,
+        type: 'task',
+        priority: 'medium',
         order: nextOrder,
       }
 
-      if (draft.dueDate) {
-        const parsedDueDate = new Date(draft.dueDate)
-        if (!Number.isNaN(parsedDueDate.getTime())) {
-          payload.dueDate = parsedDueDate.toISOString()
-        }
+      if (draft.description) {
+        payload.description = draft.description
       }
-      if (onlyMyTasks && userId) {
+      if (draft.assignee) {
+        const numericAssignee = Number(draft.assignee)
+        payload.assignee =
+          !Number.isNaN(numericAssignee) && /^\d+$/.test(draft.assignee)
+            ? numericAssignee
+            : draft.assignee
+      } else if (onlyMyTasks && userId) {
         payload.assignee = userId
       }
 
@@ -1648,10 +1716,12 @@ export function TaskKanbanBoard({
               return (
                 <KanbanColumn
                   adminRoute={adminRoute}
+                  assignableUsers={assignableUsers}
                   canEdit={canUpdateTasks}
                   canReorderColumns={Boolean(userId)}
                   column={column}
                   creatingError={addingColumn === column.value ? creatingError : null}
+                  defaultAssigneeId={onlyMyTasks && userId ? String(userId) : ''}
                   hasCreatePermission={hasCreatePermission}
                   isAdding={addingColumn === column.value}
                   isSubmittingCreate={isCreatingTask && addingColumn === column.value}

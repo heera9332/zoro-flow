@@ -701,4 +701,90 @@ describe('Tasks Collection & Authorization', () => {
       })
     }
   })
+
+  it('supports task type (task, bug, feature) with default task, validation, and audit logging', async () => {
+    const defaultTypeTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Default Type Task',
+        slug: `default-type-${Date.now()}`,
+        status: seededData.taskStatuses['todo'] as number,
+        priority: 'medium',
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    const bugTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Fix Login Bug',
+        slug: `bug-type-${Date.now()}`,
+        type: 'bug',
+        status: seededData.taskStatuses['todo'] as number,
+        priority: 'high',
+        description: createLexicalContent('Steps to reproduce bug'),
+        assignee: devUser.id,
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    const featureTask = await payload.create({
+      collection: 'tasks',
+      data: {
+        title: 'Add Quick RichText Task Composer',
+        slug: `feature-type-${Date.now()}`,
+        type: 'feature',
+        status: seededData.taskStatuses['in-progress'] as number,
+        priority: 'medium',
+      },
+      user: pmUser,
+      overrideAccess: false,
+    })
+
+    try {
+      expect(defaultTypeTask.type).toBe('task')
+      expect(bugTask.type).toBe('bug')
+      expect(featureTask.type).toBe('feature')
+
+      await expect(
+        payload.create({
+          collection: 'tasks',
+          data: {
+            title: 'Invalid Type Task',
+            slug: `invalid-type-${Date.now()}`,
+            type: 'epic' as 'task',
+            status: seededData.taskStatuses['todo'] as number,
+            priority: 'low',
+          },
+          user: pmUser,
+          overrideAccess: false,
+        })
+      ).rejects.toThrow()
+
+      await processAuditJobs(payload)
+      const auditLogs = await payload.find({
+        collection: 'audit-logs',
+        where: {
+          and: [
+            { module: { equals: 'tasks' } },
+            { resourceId: { equals: String(bugTask.id) } },
+            { action: { equals: 'tasks.create' } },
+          ],
+        },
+        overrideAccess: true,
+      })
+      expect(auditLogs.totalDocs).toBe(1)
+      expect((auditLogs.docs[0].details as Record<string, unknown>)?.type).toBe('bug')
+    } finally {
+      await payload.delete({
+        collection: 'tasks',
+        where: {
+          id: { in: [defaultTypeTask.id, bugTask.id, featureTask.id] },
+        },
+        overrideAccess: true,
+      })
+    }
+  })
 })

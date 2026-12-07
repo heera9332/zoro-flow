@@ -7,7 +7,17 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
   admin: {
     useAsTitle: 'title',
     group: 'Workspace',
-    defaultColumns: ['title', 'status', 'priority', 'assignee', 'reportedTo', 'project', 'category', 'dueDate'],
+    defaultColumns: [
+      'title',
+      'type',
+      'status',
+      'priority',
+      'assignee',
+      'reportedTo',
+      'project',
+      'category',
+      'dueDate',
+    ],
     components: {
       views: {
         list: {
@@ -91,6 +101,28 @@ export const tasksSchema: Omit<CollectionConfig, 'hooks'> = {
       index: true,
       admin: {
         position: 'sidebar',
+      },
+    },
+    {
+      name: 'type',
+      label: 'Task Type',
+      type: 'select',
+      defaultValue: 'task',
+      options: [
+        { label: 'Task', value: 'task' },
+        { label: 'Bug', value: 'bug' },
+        { label: 'Feature', value: 'feature' },
+      ],
+      validate: (value: unknown) => {
+        if (value === 'task' || value === 'bug' || value === 'feature') {
+          return true
+        }
+        return 'Task type must be task, bug, or feature'
+      },
+      index: true,
+      admin: {
+        position: 'sidebar',
+        isClearable: false,
       },
     },
     {

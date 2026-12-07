@@ -20,6 +20,10 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
         data.createdBy = req.user.id
       }
 
+      if (operation === 'create' && (data.type === undefined || data.type === null || data.type === '')) {
+        data.type = 'task'
+      }
+
       if (operation === 'create') {
         const rawSlug = typeof data.slug === 'string' ? data.slug.trim() : ''
         if (!rawSlug) {
@@ -117,6 +121,7 @@ export const tasksHooks: NonNullable<CollectionConfig['hooks']> = {
         details: {
           title: doc.title,
           status: currentStatusInfo?.slug ?? getRelationId(doc.status),
+          type: doc.type,
           priority: doc.priority,
           category: getRelationId(doc.category),
           assignee: getRelationId(doc.assignee),
