@@ -62,7 +62,9 @@ const notificationPreferenceFields: Field[] = NOTIFICATION_CATEGORIES.map((categ
 
 export const usersSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> = {
   slug: 'users',
-  auth: true,
+  auth: {
+    tokenExpiration: 60 * 60 * 24 * 7, // 7 days
+  },
   admin: {
     useAsTitle: 'email',
     defaultColumns: ['email', 'displayName', 'status', 'roles', 'createdAt'],
