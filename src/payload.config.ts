@@ -1,10 +1,10 @@
+import path from 'path'
+import sharp from 'sharp'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { s3Storage } from '@payloadcms/storage-s3'
-import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
-import sharp from 'sharp'
 
 import {
   AuditLogs,
@@ -35,6 +35,7 @@ import { AppAppearance } from './global/app-appearance'
 import { generateRecurringTasksJob } from './jobs/generateRecurringTasksJob'
 import { logAuditTask } from './jobs/logAuditTask'
 import { sendNotificationEmailTask } from './jobs/sendNotificationEmailTask'
+import { workTrackerEndpoints } from './endpoints/work-tracker'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -114,7 +115,7 @@ export default buildConfig({
     components: {
       actions: ['@/collections/notifications/components/NotificationBell#NotificationBell'],
       afterLogin: ['@/components/auth/GoogleLoginSection#GoogleLoginSection'],
-      beforeDashboard: ['@/components/dashboard/DashboardSummary#DashboardSummary'],
+      beforeDashboard: ['@/components/dashboard/DashboardSummary#DashboardSummary', '@/components/dashboard/WorkTracker#WorkTracker'],
       providers: ['@/global/app-appearance/components/AppAppearanceProvider#AppAppearanceProvider'],
     },
   },
@@ -217,4 +218,8 @@ export default buildConfig({
       },
     }),
   ],
+
+  endpoints: [
+    ...workTrackerEndpoints
+  ]
 })
