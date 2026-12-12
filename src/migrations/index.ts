@@ -3,6 +3,7 @@ import * as migration_20261206_092431_app_appearance from './20261206_092431_app
 import * as migration_20261207_140250_tasks_reported_to from './20261207_140250_tasks_reported_to';
 import * as migration_20261207_141341_tasks_type from './20261207_141341_tasks_type';
 import * as migration_20261207_145418_notifications_new_joinee from './20261207_145418_notifications_new_joinee';
+import * as migration_20261212_144853 from './20261212_144853';
 
 export const migrations = [
   {
@@ -28,6 +29,11 @@ export const migrations = [
   {
     up: migration_20261207_145418_notifications_new_joinee.up,
     down: migration_20261207_145418_notifications_new_joinee.down,
-    name: '20261207_145418_notifications_new_joinee'
+    name: '20261207_145418_notifications_new_joinee',
+  },
+  {
+    up: migration_20261212_144853.up,
+    down: migration_20261212_144853.down,
+    name: '20261212_144853'
   },
 ];

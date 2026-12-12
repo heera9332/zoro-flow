@@ -27,6 +27,8 @@ import {
   Tasks,
   Teams,
   Users,
+  Attendance,
+  WorkSessions,
 } from './collections'
 import { defaultLexical } from './fields/defaultLexical'
 import { AppAppearance } from './global/app-appearance'
@@ -138,6 +140,8 @@ export default buildConfig({
     NotificationTemplates,
     AuditLogs,
     Media,
+    Attendance,
+    WorkSessions
   ],
   editor: defaultLexical,
   graphQL: {

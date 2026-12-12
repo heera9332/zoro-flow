@@ -87,6 +87,8 @@ export interface Config {
     'notification-templates': NotificationTemplate;
     'audit-logs': AuditLog;
     media: Media;
+    attendance: Attendance;
+    'work-sessions': WorkSession;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -119,6 +121,8 @@ export interface Config {
     'notification-templates': NotificationTemplatesSelect<false> | NotificationTemplatesSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    attendance: AttendanceSelect<false> | AttendanceSelect<true>;
+    'work-sessions': WorkSessionsSelect<false> | WorkSessionsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -1220,6 +1224,38 @@ export interface AuditLog {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "attendance".
+ */
+export interface Attendance {
+  id: number;
+  employee: number | User;
+  /**
+   * Local working date in YYYY-MM-DD format.
+   */
+  workDate: string;
+  status: 'present' | 'absent' | 'half-day';
+  firstSignIn?: string | null;
+  lastSignOut?: string | null;
+  totalWorkingMinutes: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "work-sessions".
+ */
+export interface WorkSession {
+  id: number;
+  employee: number | User;
+  attendance: number | Attendance;
+  signInAt: string;
+  signOutAt?: string | null;
+  status: 'active' | 'completed';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1422,6 +1458,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'attendance';
+        value: number | Attendance;
+      } | null)
+    | ({
+        relationTo: 'work-sessions';
+        value: number | WorkSession;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -2155,6 +2199,33 @@ export interface MediaSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "attendance_select".
+ */
+export interface AttendanceSelect<T extends boolean = true> {
+  employee?: T;
+  workDate?: T;
+  status?: T;
+  firstSignIn?: T;
+  lastSignOut?: T;
+  totalWorkingMinutes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "work-sessions_select".
+ */
+export interface WorkSessionsSelect<T extends boolean = true> {
+  employee?: T;
+  attendance?: T;
+  signInAt?: T;
+  signOutAt?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

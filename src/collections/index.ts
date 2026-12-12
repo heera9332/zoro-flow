@@ -17,8 +17,7 @@ export { TaskSeries } from './task-series'
 export { TaskStatuses } from './task-statuses'
 export { Tasks } from './tasks'
 export { Teams } from './teams'
-export {
-  Users,
-  DEFAULT_NOTIFICATION_PREFERENCES,
-  deepMergePreferences,
-} from './users'
+export { Attendance } from './attendance'
+export { WorkSessions } from './work-sessions'
+
+export { Users, DEFAULT_NOTIFICATION_PREFERENCES, deepMergePreferences } from './users'
