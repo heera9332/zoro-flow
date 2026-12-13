@@ -188,6 +188,9 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       { slug: 'note-folders.create', scope: 'own' },
       { slug: 'note-folders.update', scope: 'own' },
       { slug: 'note-folders.delete', scope: 'own' },
+      { slug: 'attendance.view', scope: 'team' },
+      { slug: 'attendance.track', scope: 'own' },
+      { slug: 'work-sessions.view', scope: 'team' },
     ]
   )
 
@@ -220,6 +223,9 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       { slug: 'note-folders.create', scope: 'own' },
       { slug: 'note-folders.update', scope: 'own' },
       { slug: 'note-folders.delete', scope: 'own' },
+      { slug: 'attendance.view', scope: 'own' },
+      { slug: 'attendance.track', scope: 'own' },
+      { slug: 'work-sessions.view', scope: 'own' },
     ]
   )
 
@@ -256,6 +262,9 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       { slug: 'note-folders.create', scope: 'own' },
       { slug: 'note-folders.update', scope: 'own' },
       { slug: 'note-folders.delete', scope: 'own' },
+      { slug: 'attendance.view', scope: 'own' },
+      { slug: 'attendance.track', scope: 'own' },
+      { slug: 'work-sessions.view', scope: 'own' },
     ]
   )
 
@@ -283,6 +292,9 @@ export async function seedPermissions(payload: Payload): Promise<Record<string, 
       { slug: 'note-folders.create', scope: 'own' },
       { slug: 'note-folders.update', scope: 'own' },
       { slug: 'note-folders.delete', scope: 'own' },
+      { slug: 'attendance.view', scope: 'own' },
+      { slug: 'attendance.track', scope: 'own' },
+      { slug: 'work-sessions.view', scope: 'own' },
     ]
   )
 

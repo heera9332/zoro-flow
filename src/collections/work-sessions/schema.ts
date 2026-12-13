@@ -1,7 +1,8 @@
-
 import type { CollectionConfig } from 'payload'
+import { hasPermission } from '@/access/rbac'
+import { employeeScopedAccess } from '@/access/workTracker'
 
-export const WorkSessions: CollectionConfig = {
+export const WorkSessions: Omit<CollectionConfig, 'hooks'> = {
   slug: 'work-sessions',
   admin: {
     useAsTitle: 'signInAt',
@@ -13,6 +14,12 @@ export const WorkSessions: CollectionConfig = {
       'status',
     ],
     group: 'Work Tracker',
+  },
+  access: {
+    read: employeeScopedAccess('work-sessions.view'),
+    create: async ({ req }) => hasPermission(req, 'work-sessions.create'),
+    update: employeeScopedAccess('work-sessions.update'),
+    delete: employeeScopedAccess('work-sessions.delete'),
   },
   fields: [
     {
@@ -33,20 +40,32 @@ export const WorkSessions: CollectionConfig = {
       name: 'signInAt',
       type: 'date',
       required: true,
+      admin: {
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
+      },
     },
     {
       name: 'signOutAt',
       type: 'date',
+      admin: {
+        date: {
+          pickerAppearance: 'dayAndTime',
+        },
+      },
     },
     {
       name: 'status',
       type: 'select',
       required: true,
       defaultValue: 'active',
+      index: true,
       options: [
         { label: 'Active', value: 'active' },
         { label: 'Completed', value: 'completed' },
       ],
     },
   ],
+  timestamps: true,
 }

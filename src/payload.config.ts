@@ -1,6 +1,8 @@
 import path from 'path'
 import sharp from 'sharp'
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { sql } from 'drizzle-orm'
+import { uniqueIndex } from 'drizzle-orm/pg-core'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { s3Storage } from '@payloadcms/storage-s3'
 import { buildConfig } from 'payload'
@@ -174,6 +176,24 @@ export default buildConfig({
     pool: {
       connectionString: databaseUrl,
     },
+    afterSchemaInit: [
+      ({ schema, extendTable }) => {
+        const workSessionsTable = schema.tables.work_sessions
+        if (workSessionsTable) {
+          extendTable({
+            table: workSessionsTable,
+            extraConfig: (cols) => ({
+              work_sessions_one_active_per_employee_idx: uniqueIndex(
+                'work_sessions_one_active_per_employee_idx',
+              )
+                .on(cols.employee)
+                .where(sql`${cols.status} = 'active'`),
+            }),
+          })
+        }
+        return schema
+      },
+    ],
   }),
   jobs: {
     tasks: [logAuditTask, generateRecurringTasksJob, sendNotificationEmailTask],

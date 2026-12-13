@@ -4,6 +4,7 @@ import * as migration_20261207_140250_tasks_reported_to from './20261207_140250_
 import * as migration_20261207_141341_tasks_type from './20261207_141341_tasks_type';
 import * as migration_20261207_145418_notifications_new_joinee from './20261207_145418_notifications_new_joinee';
 import * as migration_20261212_144853 from './20261212_144853';
+import * as migration_20261213_144653_update_work_tracker_constraints from './20261213_144653_update_work_tracker_constraints';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20261212_144853.up,
     down: migration_20261212_144853.down,
-    name: '20261212_144853'
+    name: '20261212_144853',
+  },
+  {
+    up: migration_20261213_144653_update_work_tracker_constraints.up,
+    down: migration_20261213_144653_update_work_tracker_constraints.down,
+    name: '20261213_144653_update_work_tracker_constraints'
   },
 ];

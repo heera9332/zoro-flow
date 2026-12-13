@@ -177,6 +177,12 @@ export async function resolvePermission(
   return snapshot.permissions.get(permissionSlug) ?? null
 }
 
+export async function getUserTeamIds(req: PayloadRequest): Promise<Array<string | number>> {
+  const snapshot = await getUserRbacSnapshot(req)
+  if (!snapshot || !snapshot.isActive) return []
+  return snapshot.teamIds
+}
+
 export async function isActiveUser(req: PayloadRequest): Promise<boolean> {
   if (!req.user?.id || !req.payload) return false
 

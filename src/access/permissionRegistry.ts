@@ -68,6 +68,14 @@ export const permissionRegistry: ModulePermissions[] = [
     module: 'note-folders',
     actions: ['view', 'create', 'update', 'delete'],
   },
+  {
+    module: 'attendance',
+    actions: ['view', 'track', 'create', 'update', 'delete'],
+  },
+  {
+    module: 'work-sessions',
+    actions: ['view', 'create', 'update', 'delete'],
+  },
 ]
 
 export interface RegisteredPermission {

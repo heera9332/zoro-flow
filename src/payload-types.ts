@@ -1230,7 +1230,7 @@ export interface Attendance {
   id: number;
   employee: number | User;
   /**
-   * Local working date in YYYY-MM-DD format.
+   * Local working date in YYYY-MM-DD format (Asia/Kolkata).
    */
   workDate: string;
   status: 'present' | 'absent' | 'half-day';
