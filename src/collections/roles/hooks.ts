@@ -8,11 +8,26 @@ export const rolesHooks: NonNullable<CollectionConfig['hooks']> = {
       const role = await req.payload.findByID({
         collection: 'roles',
         id,
+        depth: 0,
         overrideAccess: true,
+        req,
       })
       if (role?.isSystem) {
         throw new Error('System roles cannot be deleted')
       }
+
+      // Clean up child role-permissions inside the same transaction because
+      // role_permissions.role_id is NOT NULL with ON DELETE SET NULL in Postgres.
+      await req.payload.delete({
+        collection: 'role-permissions',
+        where: {
+          role: {
+            equals: id,
+          },
+        },
+        overrideAccess: true,
+        req,
+      })
     },
   ],
   beforeChange: [

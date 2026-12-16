@@ -295,6 +295,102 @@ describe('Dynamic RBAC Engine', () => {
     ).rejects.toThrow('System roles cannot be deleted')
   })
 
+  it('cascades role-permissions deletion for non-system roles and enforces roles.delete access', async () => {
+    const perm = await payload.find({
+      collection: 'permissions',
+      where: { slug: { equals: 'tasks.view' } },
+      overrideAccess: true,
+    })
+
+    const deletableRole = await payload.create({
+      collection: 'roles',
+      data: {
+        name: 'Deletable Custom Role',
+        slug: `deletable-role-${Date.now()}`,
+        status: 'active',
+      },
+      overrideAccess: true,
+    })
+
+    const assignment = await payload.create({
+      collection: 'role-permissions',
+      data: {
+        role: deletableRole.id,
+        scope: 'own',
+        permissions: [perm.docs[0].id],
+      },
+      overrideAccess: true,
+    })
+
+    const unauthorizedUser = await payload.create({
+      collection: 'users',
+      data: {
+        email: `no-role-delete-${Date.now()}@example.com`,
+        password: 'password123',
+        status: 'active',
+        roles: [devRoleId as any],
+      },
+      overrideAccess: true,
+    })
+
+    const authorizedAdmin = await payload.create({
+      collection: 'users',
+      data: {
+        email: `role-delete-admin-${Date.now()}@example.com`,
+        password: 'password123',
+        status: 'active',
+        roles: [superAdminRoleId as any],
+      },
+      overrideAccess: true,
+    })
+
+    try {
+      // Denied when actor lacks roles.delete
+      await expect(
+        payload.delete({
+          collection: 'roles',
+          id: deletableRole.id,
+          user: unauthorizedUser,
+          overrideAccess: false,
+        })
+      ).rejects.toThrow()
+
+      // Assignment must still exist after denied delete
+      const stillExists = await payload.findByID({
+        collection: 'role-permissions',
+        id: assignment.id,
+        overrideAccess: true,
+      })
+      expect(stillExists.id).toBe(assignment.id)
+
+      // Allowed when actor has roles.delete; cascades child role-permissions
+      const deleted = await payload.delete({
+        collection: 'roles',
+        id: deletableRole.id,
+        user: authorizedAdmin,
+        overrideAccess: false,
+      })
+      expect(deleted.id).toBe(deletableRole.id)
+
+      const remainingAssignments = await payload.find({
+        collection: 'role-permissions',
+        where: { role: { equals: deletableRole.id } },
+        overrideAccess: true,
+      })
+      expect(remainingAssignments.totalDocs).toBe(0)
+    } finally {
+      await payload
+        .delete({ collection: 'users', id: unauthorizedUser.id, overrideAccess: true })
+        .catch(() => {})
+      await payload
+        .delete({ collection: 'users', id: authorizedAdmin.id, overrideAccess: true })
+        .catch(() => {})
+      await payload
+        .delete({ collection: 'roles', id: deletableRole.id, overrideAccess: true })
+        .catch(() => {})
+    }
+  })
+
   it('runs complete seedAll correctly and provisions seeded users and audit log', async () => {
     const { seedAll } = await import('@/seed/index')
     const result = await seedAll(payload)
