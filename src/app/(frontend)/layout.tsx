@@ -7,7 +7,11 @@ import './styles.css'
 
 export const metadata = {
   description: 'Internal company management platform for projects, tasks, teams, and operations.',
-  title: 'ZoroFlow',
+  icons: {
+    icon: '/assets/images/zoro.png',
+    apple: '/assets/images/zoro.png',
+  },
+  title: 'Zoro Flow',
 }
 
 export default async function RootLayout(props: { children: React.ReactNode }) {

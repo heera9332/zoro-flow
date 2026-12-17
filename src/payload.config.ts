@@ -114,11 +114,56 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    meta: {
+      titleSuffix: '- Zoro Flow',
+      description:
+        'Zoro Flow — Internal company management platform for projects, tasks, teams, and operations.',
+      defaultOGImageType: 'off',
+      icons: [
+        {
+          rel: 'icon',
+          type: 'image/png',
+          url: '/assets/images/zoro.png',
+        },
+        {
+          rel: 'apple-touch-icon',
+          type: 'image/png',
+          url: '/assets/images/zoro.png',
+        },
+      ],
+      openGraph: {
+        siteName: 'Zoro Flow',
+        description:
+          'Zoro Flow — Internal company management platform for projects, tasks, teams, and operations.',
+        images: [
+          {
+            url: '/assets/images/zoro.png',
+            width: 274,
+            height: 269,
+            alt: 'Zoro Flow',
+          },
+        ],
+      },
+    },
     components: {
       actions: ['@/collections/notifications/components/NotificationBell#NotificationBell'],
       afterLogin: ['@/components/auth/GoogleLoginSection#GoogleLoginSection'],
       beforeDashboard: ['@/components/dashboard/DashboardSummary#DashboardSummary', '@/components/dashboard/WorkTracker#WorkTracker'],
+      beforeNavLinks: ['@/components/branding/SidebarBrand#SidebarBrand'],
+      graphics: {
+        Icon: '@/components/branding/BrandIcon#BrandIcon',
+        Logo: '@/components/branding/BrandLogo#BrandLogo',
+      },
       providers: ['@/global/app-appearance/components/AppAppearanceProvider#AppAppearanceProvider'],
+    },
+  },
+  i18n: {
+    translations: {
+      en: {
+        general: {
+          payloadSettings: 'Zoro Flow Settings',
+        },
+      },
     },
   },
   globals: [AppAppearance],
@@ -153,7 +198,7 @@ export default buildConfig({
   email: mailHost
     ? nodemailerAdapter({
         defaultFromAddress: process.env.MAIL_FROM_ADDRESS || 'noreply@example.com',
-        defaultFromName: process.env.MAIL_FROM_NAME || 'ZoroFlow',
+        defaultFromName: process.env.MAIL_FROM_NAME || 'Zoro Flow',
         skipVerify: true,
         transportOptions: {
           host: mailHost,

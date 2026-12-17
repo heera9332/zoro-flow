@@ -25,10 +25,13 @@ import { TaskSeriesActions as TaskSeriesActions_74759d9a3c45948ed3e4e1f30aa37526
 import { NotesListView as NotesListView_6d76623fd8b714f91768fc49c655a121 } from '@/collections/notes/components/NotesListView'
 import { AppAppearancePreviewField as AppAppearancePreviewField_03942d346fc2da8eee4c396fa8932150 } from '@/global/app-appearance/components/AppAppearancePreviewField'
 import { HexColorField as HexColorField_b4ff2591f23cdb28a85972fafad64753 } from '@/global/app-appearance/components/HexColorField'
+import { BrandIcon as BrandIcon_44c5321cb372cb3c01b3ee48344e958b } from '@/components/branding/BrandIcon'
+import { BrandLogo as BrandLogo_5052ec28c9e9679b71577e26f39d2552 } from '@/components/branding/BrandLogo'
 import { NotificationBell as NotificationBell_1d51538668b30a75f941bb5242e1c13d } from '@/collections/notifications/components/NotificationBell'
 import { GoogleLoginSection as GoogleLoginSection_04e1509d4923572ab24a38ba7a17fdc8 } from '@/components/auth/GoogleLoginSection'
 import { DashboardSummary as DashboardSummary_9d8a373d62d0be7b819255d776e20826 } from '@/components/dashboard/DashboardSummary'
 import { WorkTracker as WorkTracker_da57345d8e0ff57607d9eaada72b4ba0 } from '@/components/dashboard/WorkTracker'
+import { SidebarBrand as SidebarBrand_855bdfdcd6614e32daad5c4efaec48f9 } from '@/components/branding/SidebarBrand'
 import { AppAppearanceProvider as AppAppearanceProvider_fe74cf36be08175c93d1cbe372f9c500 } from '@/global/app-appearance/components/AppAppearanceProvider'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
@@ -62,10 +65,13 @@ export const importMap = {
   "@/collections/notes/components/NotesListView#NotesListView": NotesListView_6d76623fd8b714f91768fc49c655a121,
   "@/global/app-appearance/components/AppAppearancePreviewField#AppAppearancePreviewField": AppAppearancePreviewField_03942d346fc2da8eee4c396fa8932150,
   "@/global/app-appearance/components/HexColorField#HexColorField": HexColorField_b4ff2591f23cdb28a85972fafad64753,
+  "@/components/branding/BrandIcon#BrandIcon": BrandIcon_44c5321cb372cb3c01b3ee48344e958b,
+  "@/components/branding/BrandLogo#BrandLogo": BrandLogo_5052ec28c9e9679b71577e26f39d2552,
   "@/collections/notifications/components/NotificationBell#NotificationBell": NotificationBell_1d51538668b30a75f941bb5242e1c13d,
   "@/components/auth/GoogleLoginSection#GoogleLoginSection": GoogleLoginSection_04e1509d4923572ab24a38ba7a17fdc8,
   "@/components/dashboard/DashboardSummary#DashboardSummary": DashboardSummary_9d8a373d62d0be7b819255d776e20826,
   "@/components/dashboard/WorkTracker#WorkTracker": WorkTracker_da57345d8e0ff57607d9eaada72b4ba0,
+  "@/components/branding/SidebarBrand#SidebarBrand": SidebarBrand_855bdfdcd6614e32daad5c4efaec48f9,
   "@/global/app-appearance/components/AppAppearanceProvider#AppAppearanceProvider": AppAppearanceProvider_fe74cf36be08175c93d1cbe372f9c500,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24

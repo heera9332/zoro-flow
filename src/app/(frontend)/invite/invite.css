@@ -22,12 +22,23 @@
 }
 
 .invite-card__brand {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #52525b;
-  margin-bottom: 12px;
+  color: #18181b;
+  margin-bottom: 14px;
+}
+
+.invite-card__brand-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .invite-card__heading {

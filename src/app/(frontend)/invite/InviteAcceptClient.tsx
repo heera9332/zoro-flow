@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import React, { useEffect, useState } from 'react'
 
 interface VerifiedInvitation {
@@ -212,7 +213,17 @@ export const InviteAcceptClient: React.FC<InviteAcceptClientProps> = ({
   return (
     <div className="invite-page">
       <div className="invite-card">
-        <div className="invite-card__brand">ZoroFlow</div>
+        <div className="invite-card__brand">
+          <Image
+            alt="Zoro Flow"
+            className="invite-card__brand-logo"
+            height={28}
+            src="/assets/images/zoro.png"
+            unoptimized
+            width={28}
+          />
+          <span>Zoro Flow</span>
+        </div>
 
         {loading && <p className="invite-card__muted">Verifying your invitation...</p>}
 
@@ -228,7 +239,7 @@ export const InviteAcceptClient: React.FC<InviteAcceptClientProps> = ({
 
         {!loading && invitation && (
           <>
-            <h1 className="invite-card__heading">You&apos;re invited to ZoroFlow</h1>
+            <h1 className="invite-card__heading">You&apos;re invited to Zoro Flow</h1>
             <p className="invite-card__subtitle">
               {invitation.inviterName ? `${invitation.inviterName} invited ` : 'Invitation for '}
               <strong>{invitation.email}</strong>

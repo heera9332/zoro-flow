@@ -44,7 +44,7 @@ export const APPEARANCE_PRESETS: AppearancePreset[] = [
   {
     id: 'default',
     label: 'Default Neutral',
-    description: 'Payload clean monochrome palette with subtle corners',
+    description: 'Zoro Flow clean monochrome palette with subtle corners',
     values: {
       primaryColor: '',
       lightBackground: '',
