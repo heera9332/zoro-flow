@@ -1034,6 +1034,7 @@ export interface Notification {
   sender?: (number | null) | User;
   type:
     | 'task_assigned'
+    | 'task_status_changed'
     | 'mention'
     | 'task_completed'
     | 'comment_reply'

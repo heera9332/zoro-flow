@@ -1,5 +1,6 @@
 export type NotificationType =
   | 'task_assigned'
+  | 'task_status_changed'
   | 'mention'
   | 'task_completed'
   | 'comment_reply'

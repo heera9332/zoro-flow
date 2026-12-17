@@ -78,8 +78,7 @@ export async function dispatchProjectNotifications({
   const previousOwner = previousDoc ? getRelationId(previousDoc.owner) : undefined
   const ownerAssigned =
     Boolean(currentOwner) &&
-    (operation === 'create' ||
-      (previousOwner !== undefined && String(previousOwner) !== String(currentOwner)))
+    (operation === 'create' || String(previousOwner ?? '') !== String(currentOwner))
 
   if (ownerAssigned && currentOwner) {
     notifiedProjectChangeUsers.add(String(currentOwner))
@@ -142,9 +141,20 @@ export async function dispatchProjectNotifications({
 
     if (statusChanged || priorityChanged || teamChanged) {
       const changes: string[] = []
-      if (statusChanged) changes.push(`Status: ${doc.status}`)
+      if (statusChanged) {
+        changes.push(
+          previousDoc?.status
+            ? `Status: ${previousDoc.status} -> ${doc.status}`
+            : `Status: ${doc.status}`
+        )
+      }
       if (priorityChanged) changes.push(`Priority: ${doc.priority}`)
       if (teamChanged) changes.push('Team updated')
+
+      const notificationTitle =
+        statusChanged && !priorityChanged && !teamChanged
+          ? `Project status changed: "${projectTitle}"`
+          : `Project updated: "${projectTitle}"`
 
       const stakeholders: Array<string | number> = [
         ...(currentOwner ? [currentOwner] : []),
@@ -159,7 +169,7 @@ export async function dispatchProjectNotifications({
             recipientId,
             senderId: actorId,
             type: 'project_updated',
-            title: `Project updated: "${projectTitle}"`,
+            title: notificationTitle,
             message: changes.join(' | '),
             link: projectLink,
             projectId: doc.id,

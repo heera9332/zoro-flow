@@ -74,6 +74,7 @@ export const notificationsSchema: Omit<CollectionConfig, 'hooks' | 'endpoints'> 
       required: true,
       options: [
         { label: 'Task Assigned', value: 'task_assigned' },
+        { label: 'Task Status Changed', value: 'task_status_changed' },
         { label: 'Mention', value: 'mention' },
         { label: 'Task Completed', value: 'task_completed' },
         { label: 'Comment Reply', value: 'comment_reply' },

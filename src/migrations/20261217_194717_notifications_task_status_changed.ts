@@ -1,0 +1,14 @@
+import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
+
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  await db.execute(sql`
+   ALTER TYPE "public"."enum_notifications_type" ADD VALUE 'task_status_changed' BEFORE 'mention';`)
+}
+
+export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
+  await db.execute(sql`
+   ALTER TABLE "notifications" ALTER COLUMN "type" SET DATA TYPE text;
+  DROP TYPE "public"."enum_notifications_type";
+  CREATE TYPE "public"."enum_notifications_type" AS ENUM('task_assigned', 'mention', 'task_completed', 'comment_reply', 'due_date_reminder', 'project_invitation', 'project_updated', 'team_membership', 'team_updated', 'new_joinee', 'system');
+  ALTER TABLE "notifications" ALTER COLUMN "type" SET DATA TYPE "public"."enum_notifications_type" USING "type"::"public"."enum_notifications_type";`)
+}

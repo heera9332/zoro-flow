@@ -1,7 +1,10 @@
 import type { PayloadRequest } from 'payload'
 import { getRelationId, hasPermission, resolvePermission } from '@/access/rbac'
 import { extractMentionsFromLexical } from '@/fields/defaultLexical'
-import { createBulkNotifications, createNotification } from '@/services/notificationService'
+import {
+  createBulkNotifications,
+  type CreateNotificationOptions,
+} from '@/services/notificationService'
 
 interface TimeEntryInput {
   hours?: number | string | null
@@ -210,7 +213,8 @@ export async function validateTaskPermissionsAndScope({
 }
 
 /**
- * Dispatches in-app notifications for task assignment, completion, and @mentions.
+ * Dispatches in-app and email notifications for task assignment (assignee & reportedTo),
+ * status changes, completion, and @mentions.
  */
 export async function dispatchTaskNotifications({
   doc,
@@ -225,96 +229,151 @@ export async function dispatchTaskNotifications({
 }): Promise<void> {
   const currentAssignee = getRelationId(doc.assignee)
   const previousAssignee = previousDoc ? getRelationId(previousDoc.assignee) : undefined
+  const currentReportedTo = getRelationId(doc.reportedTo)
+  const previousReportedTo = previousDoc ? getRelationId(previousDoc.reportedTo) : undefined
   const creatorId = getRelationId(doc.createdBy)
   const projectId = getRelationId(doc.project)
   const actorId = req.user?.id
+  const taskLink = `/admin/collections/tasks/${doc.id}`
+
   const currentStatus = await resolveTaskStatusInfo(req.payload, doc.status)
   const previousStatus = previousDoc
     ? await resolveTaskStatusInfo(req.payload, previousDoc.status)
     : null
 
-  // a) Task assigned / reassigned notification
-  if (currentAssignee) {
-    const isNewAssignment =
-      operation === 'create' ||
-      (previousAssignee !== undefined && String(previousAssignee) !== String(currentAssignee))
+  const statusLabel = currentStatus?.name || currentStatus?.slug || String(doc.status || '')
+  const notifications: CreateNotificationOptions[] = []
+  const assignmentNotifiedUsers = new Set<string>()
 
-    if (isNewAssignment) {
-      await createNotification(
-        req.payload,
-        {
-          recipientId: currentAssignee,
-          senderId: actorId,
-          type: 'task_assigned',
-          title: `You were assigned to task: "${doc.title}"`,
-          message: `Status: ${currentStatus?.slug || String(doc.status || '')} | Priority: ${doc.priority}`,
-          link: `/admin/collections/tasks/${doc.id}`,
-          taskId: doc.id,
-          projectId,
-        },
-        req
-      )
-    }
+  // a) Task assigned / reassigned notification (assignee & reportedTo)
+  const assigneeChanged =
+    Boolean(currentAssignee) &&
+    (operation === 'create' || String(previousAssignee ?? '') !== String(currentAssignee))
+
+  if (assigneeChanged && currentAssignee) {
+    assignmentNotifiedUsers.add(String(currentAssignee))
+    notifications.push({
+      recipientId: currentAssignee,
+      senderId: actorId,
+      type: 'task_assigned',
+      title: `You were assigned to task: "${doc.title}"`,
+      message: `Status: ${statusLabel} | Priority: ${doc.priority}`,
+      link: taskLink,
+      taskId: doc.id,
+      projectId,
+    })
   }
 
-  // b) Task completed notification
+  const reportedToChanged =
+    Boolean(currentReportedTo) &&
+    (operation === 'create' || String(previousReportedTo ?? '') !== String(currentReportedTo))
+
   if (
+    reportedToChanged &&
+    currentReportedTo &&
+    !assignmentNotifiedUsers.has(String(currentReportedTo))
+  ) {
+    assignmentNotifiedUsers.add(String(currentReportedTo))
+    notifications.push({
+      recipientId: currentReportedTo,
+      senderId: actorId,
+      type: 'task_assigned',
+      title: `You were set as Reported To on task: "${doc.title}"`,
+      message: `Status: ${statusLabel} | Priority: ${doc.priority}`,
+      link: taskLink,
+      taskId: doc.id,
+      projectId,
+    })
+  }
+
+  // b) Task completion & status change notifications
+  const isCompletedTransition =
     operation === 'update' &&
     currentStatus?.slug === 'completed' &&
     previousStatus?.slug !== 'completed'
-  ) {
-    const reportedToId = getRelationId(doc.reportedTo)
 
-    if (creatorId) {
-      await createNotification(
-        req.payload,
-        {
-          recipientId: creatorId,
-          senderId: actorId,
-          type: 'task_completed',
-          title: `Task completed: "${doc.title}"`,
-          message: 'Task created by you was marked as completed.',
-          link: `/admin/collections/tasks/${doc.id}`,
-          taskId: doc.id,
-          projectId,
-        },
-        req
-      )
+  if (isCompletedTransition) {
+    const completionNotifiedUsers = new Set<string>()
+    const completionRecipients: Array<{ id: string | number | undefined; message: string }> = [
+      { id: creatorId, message: 'Task created by you was marked as completed.' },
+      { id: currentReportedTo, message: 'A task reported to you was marked as completed.' },
+      { id: currentAssignee, message: 'A task assigned to you was marked as completed.' },
+    ]
+
+    for (const target of completionRecipients) {
+      if (!target.id) continue
+      const key = String(target.id)
+      if (completionNotifiedUsers.has(key)) continue
+      completionNotifiedUsers.add(key)
+
+      notifications.push({
+        recipientId: target.id,
+        senderId: actorId,
+        type: 'task_completed',
+        title: `Task completed: "${doc.title}"`,
+        message: target.message,
+        link: taskLink,
+        taskId: doc.id,
+        projectId,
+      })
     }
+  } else if (operation === 'update' && previousDoc) {
+    const prevStatusKey = String(previousStatus?.id ?? getRelationId(previousDoc.status) ?? '')
+    const currStatusKey = String(currentStatus?.id ?? getRelationId(doc.status) ?? '')
 
-    if (reportedToId && String(reportedToId) !== String(creatorId ?? '')) {
-      await createNotification(
-        req.payload,
-        {
-          recipientId: reportedToId,
+    if (prevStatusKey !== currStatusKey) {
+      const oldStatusLabel =
+        previousStatus?.name ||
+        previousStatus?.slug ||
+        String(getRelationId(previousDoc.status) ?? 'Unknown')
+      const newStatusLabel =
+        currentStatus?.name || currentStatus?.slug || String(getRelationId(doc.status) ?? 'Unknown')
+      const statusChangeNotifiedUsers = new Set<string>()
+
+      for (const recipientId of [currentAssignee, currentReportedTo]) {
+        if (!recipientId) continue
+        const key = String(recipientId)
+        if (statusChangeNotifiedUsers.has(key) || assignmentNotifiedUsers.has(key)) continue
+        statusChangeNotifiedUsers.add(key)
+
+        notifications.push({
+          recipientId,
           senderId: actorId,
-          type: 'task_completed',
-          title: `Task completed: "${doc.title}"`,
-          message: 'A task reported to you was marked as completed.',
-          link: `/admin/collections/tasks/${doc.id}`,
+          type: 'task_status_changed',
+          title: `Task status changed: "${doc.title}"`,
+          message: `Status changed from "${oldStatusLabel}" to "${newStatusLabel}" | Priority: ${doc.priority}`,
+          link: taskLink,
           taskId: doc.id,
           projectId,
-        },
-        req
-      )
+        })
+      }
     }
   }
 
-  // c) User mentions in task description
+  // c) User mentions in task description (only newly mentioned users on update)
   if (doc.description) {
-    const mentionedUserIds = extractMentionsFromLexical(doc.description)
-    if (mentionedUserIds.length) {
-      const notifications = mentionedUserIds.map((userId) => ({
-        recipientId: userId,
-        senderId: actorId,
-        type: 'mention' as const,
-        title: `You were mentioned in task: "${doc.title}"`,
-        message: 'Mentioned in task description.',
-        link: `/admin/collections/tasks/${doc.id}`,
-        taskId: doc.id,
-        projectId,
-      }))
-      await createBulkNotifications(req.payload, notifications, req)
+    const currentMentions = extractMentionsFromLexical(doc.description)
+    const previousMentions = previousDoc?.description
+      ? new Set(extractMentionsFromLexical(previousDoc.description).map(String))
+      : new Set<string>()
+
+    for (const userId of currentMentions) {
+      if (operation === 'create' || !previousMentions.has(String(userId))) {
+        notifications.push({
+          recipientId: userId,
+          senderId: actorId,
+          type: 'mention',
+          title: `You were mentioned in task: "${doc.title}"`,
+          message: 'Mentioned in task description.',
+          link: taskLink,
+          taskId: doc.id,
+          projectId,
+        })
+      }
     }
+  }
+
+  if (notifications.length > 0) {
+    await createBulkNotifications(req.payload, notifications, req)
   }
 }

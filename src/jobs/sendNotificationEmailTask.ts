@@ -8,6 +8,7 @@ import {
 
 const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   task_assigned: 'Task Assigned',
+  task_status_changed: 'Task Status Changed',
   mention: 'Mention',
   task_completed: 'Task Completed',
   comment_reply: 'Comment Reply',

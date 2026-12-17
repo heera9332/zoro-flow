@@ -6,6 +6,7 @@ export const NOTIFICATION_EMAIL_QUEUE = 'notification-emails'
 
 export type NotificationType =
   | 'task_assigned'
+  | 'task_status_changed'
   | 'mention'
   | 'task_completed'
   | 'comment_reply'
@@ -66,6 +67,9 @@ export const NOTIFICATION_EVENT_TARGETS: Record<
   task_assigned: [
     { category: 'issuesAndTasks', key: 'assignedToMe' },
     { category: 'assignments', key: 'assigned' },
+  ],
+  task_status_changed: [
+    { category: 'issuesAndTasks', key: 'statusChanged' },
   ],
   mention: [
     { category: 'commentsAndMentions', key: 'mentions' },
@@ -133,6 +137,7 @@ export function isNotificationEnabled(
   // 2. Legacy / flat channel support: prefs[channel][legacyKey]
   const legacyMap: Record<NotificationType, string> = {
     task_assigned: 'taskAssigned',
+    task_status_changed: 'taskStatusChanged',
     mention: 'mention',
     task_completed: 'taskCompleted',
     comment_reply: 'commentReply',
